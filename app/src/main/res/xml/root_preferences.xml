@@ -1,0 +1,194 @@
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <ListPreference
+        android:defaultValue="auto"
+        android:entries="@array/languageEntries"
+        android:entryValues="@array/language"
+        android:key="ui_language"
+        android:icon="@drawable/ic_modern_translate"
+        android:summary="%s"
+        android:title="@string/language"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="ui_draw_behind_cutouts"
+        android:icon="@drawable/baseline_fullscreen_black_24"
+        android:title="@string/draw_behind_cutouts"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="live_notifications_enabled"
+        android:icon="@drawable/baseline_notifications_black_24"
+        android:title="@string/live_notifications"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="theme_settings"
+        android:icon="@drawable/ic_modern_palette"
+        android:title="@string/theme"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="ui_settings"
+        android:icon="@drawable/ic_modern_dashboard"
+        android:title="@string/ui_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="chat_settings"
+        android:icon="@drawable/baseline_speaker_notes_black_24"
+        android:title="@string/chat_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="player_picture_in_picture"
+        android:icon="@drawable/ic_modern_pip"
+        android:title="@string/picture_in_picture"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="player_background_audio"
+        android:icon="@drawable/baseline_audiotrack_black_24"
+        android:title="@string/use_background_audio"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="player_background_audio_locked"
+        android:icon="@drawable/baseline_audiotrack_black_24"
+        android:title="@string/use_background_audio_locked"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="player_settings"
+        android:icon="@drawable/ic_modern_play_circle"
+        android:title="@string/player_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="player_button_settings"
+        android:icon="@drawable/ic_modern_tune"
+        android:title="@string/player_buttons"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="buffer_settings"
+        android:icon="@drawable/ic_modern_speed"
+        android:title="@string/buffer_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="player_use_custom_proxy"
+        android:icon="@drawable/ic_modern_network"
+        android:title="@string/use_custom_proxies"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="custom_proxy_settings"
+        android:icon="@drawable/ic_modern_network"
+        android:title="@string/custom_proxy_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="player_use_stream_proxy"
+        android:icon="@drawable/ic_modern_network"
+        android:title="@string/use_stream_proxies"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="stream_proxy_settings"
+        android:icon="@drawable/ic_modern_network"
+        android:title="@string/proxy_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="playback_settings"
+        android:icon="@drawable/ic_modern_play_circle"
+        android:title="@string/playback_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="api_token_settings"
+        android:icon="@drawable/ic_modern_key"
+        android:title="@string/api_token_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <ListPreference
+        android:defaultValue="OkHttp"
+        android:entries="@array/networkLibraryEntries"
+        android:entryValues="@array/networkLibraryEntries"
+        android:key="network_library"
+        android:icon="@drawable/ic_modern_network"
+        android:summary="%s"
+        android:title="@string/network_library"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="download_settings"
+        android:icon="@drawable/ic_file_download_black_24dp"
+        android:title="@string/download_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="check_updates"
+        android:icon="@drawable/baseline_replay_black_24"
+        android:title="@string/check_updates"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="update_settings"
+        android:icon="@drawable/baseline_replay_black_24"
+        android:title="@string/update_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="backup_settings"
+        android:icon="@drawable/ic_modern_backup"
+        android:title="@string/backup_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="restore_settings"
+        android:icon="@drawable/ic_modern_backup"
+        android:title="@string/restore_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="debug_settings"
+        android:icon="@drawable/ic_modern_bug"
+        android:title="@string/debug_settings"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+</androidx.preference.PreferenceScreen>

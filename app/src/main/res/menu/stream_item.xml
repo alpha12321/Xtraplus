@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/watchLive"
+        android:title="@string/watch_live" />
+    <item
+        android:id="@+id/viewProfile"
+        android:title="@string/view_profile" />
+    <item
+        android:id="@+id/share"
+        android:title="@string/share" />
+</menu>
