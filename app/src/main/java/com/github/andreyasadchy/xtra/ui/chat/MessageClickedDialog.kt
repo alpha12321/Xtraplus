@@ -39,7 +39,6 @@ import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import com.github.andreyasadchy.xtra.util.prefs
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.google.mlkit.nl.translate.TranslateLanguage
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -260,33 +259,8 @@ class MessageClickedDialog : BottomSheetDialogFragment(), IntegrityDialog.Listen
                 clipboard?.setPrimaryClip(ClipData.newPlainText("label", chatMessage.fullMsg))
                 dismiss()
             }
-            if (requireContext().prefs().getBoolean(C.CHAT_TRANSLATE, false) && (chatMessage.message != null || chatMessage.systemMsg != null) && Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a") {
-                translateMessage.visibility = View.VISIBLE
-                translateMessage.setOnClickListener {
-                    listener.onTranslateMessageClicked(chatMessage, null)
-                }
-                translateMessageSelectLanguage.visibility = View.VISIBLE
-                translateMessageSelectLanguage.setOnClickListener {
-                    val languages = TranslateLanguage.getAllLanguages()
-                    val names = languages.map { Locale.forLanguageTag(it).displayName }.toTypedArray()
-                    requireContext().getAlertDialogBuilder()
-                        .setSingleChoiceItems(names, languages.indexOf(selectedLanguage)) { _, which ->
-                            languages.getOrNull(which)?.let { language ->
-                                selectedLanguage = language
-                            }
-                        }
-                        .setPositiveButton(android.R.string.ok) { _, _ ->
-                            selectedLanguage?.let {
-                                listener.onTranslateMessageClicked(chatMessage, it)
-                            }
-                        }
-                        .setNegativeButton(getString(android.R.string.cancel), null)
-                        .show()
-                }
-            } else {
-                translateMessage.visibility = View.GONE
-                translateMessageSelectLanguage.visibility = View.GONE
-            }
+            translateMessage.visibility = View.GONE
+            translateMessageSelectLanguage.visibility = View.GONE
         }
     }
 

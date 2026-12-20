@@ -27,8 +27,8 @@ android {
         applicationId = "com.github.andreyasadchy.xtraplus"
         minSdk = 24
         targetSdk = 37
-        versionCode = 125
-        versionName = "2.62.3"
+        versionCode = 130
+        versionName = "2.63.3"
     }
 
     buildTypes {
@@ -70,8 +70,6 @@ base {
 
 dependencies {
     compileOnly("com.google.j2objc:j2objc-annotations:3.0.0") // OkHttpDataSource SettableFuture
-    implementation("com.google.mlkit:language-id:17.0.6")
-    implementation("com.google.mlkit:translate:17.0.3")
 
     implementation(libs.material)
     implementation(libs.markwon.core)

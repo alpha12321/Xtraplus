@@ -21,6 +21,7 @@ import coil3.imageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.request.placeholder
 import coil3.request.target
 import coil3.request.transformations
 import coil3.transform.CircleCropTransformation
@@ -44,10 +45,13 @@ class StreamsAdapter(
 ) : PagingDataAdapter<Stream, StreamsAdapter.PagingViewHolder>(
     object : DiffUtil.ItemCallback<Stream>() {
         override fun areItemsTheSame(oldItem: Stream, newItem: Stream): Boolean =
-            oldItem.id == newItem.id
+            oldItem.id == newItem.id && oldItem.channelId == newItem.channelId
 
         override fun areContentsTheSame(oldItem: Stream, newItem: Stream): Boolean =
-            oldItem.viewerCount == newItem.viewerCount &&
+            oldItem.thumbnailURL == newItem.thumbnailURL &&
+                    oldItem.channelImageURL == newItem.channelImageURL &&
+                    oldItem.tags == newItem.tags &&
+                    oldItem.viewerCount == newItem.viewerCount &&
                     oldItem.gameName == newItem.gameName &&
                     oldItem.title == newItem.title
     }) {
@@ -59,6 +63,35 @@ class StreamsAdapter(
 
     override fun onBindViewHolder(holder: PagingViewHolder, position: Int) {
         holder.bind(getItem(position))
+    }
+
+    override fun onViewAttachedToWindow(holder: PagingViewHolder) {
+        super.onViewAttachedToWindow(holder)
+        val position = holder.bindingAdapterPosition
+        if (position < 0) return
+        val width = holder.itemView.width.takeIf { it > 0 } ?: (holder.itemView.parent as? View)?.width ?: 0
+        if (width <= 0 || position + 2 >= itemCount) return
+        val url = peek(position + 2)?.thumbnail ?: return
+        if (url == lastPrefetch) return
+        lastPrefetch = url
+        val context = holder.itemView.context
+        prefetch?.dispose()
+        prefetch = context.imageLoader.enqueue(ImageRequest.Builder(context).apply {
+            data(url)
+            size(width, width * 9 / 16)
+            memoryCacheKeyExtra("minutes", ((System.currentTimeMillis() / 300000L) * 5).toString())
+            diskCachePolicy(CachePolicy.DISABLED)
+        }.build())
+    }
+
+    private var lastPrefetch: String? = null
+    private var prefetch: coil3.request.Disposable? = null
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        prefetch?.dispose()
+        prefetch = null
+        lastPrefetch = null
+        super.onDetachedFromRecyclerView(recyclerView)
     }
 
     inner class PagingViewHolder(
@@ -82,7 +115,7 @@ class StreamsAdapter(
                         )
                     }
                     root.setOnClickListener {
-                        (fragment.activity as MainActivity).startStream(item)
+                        (fragment.activity as MainActivity).startStream(item, thumbnail)
                     }
                     options.setOnClickListener { anchor ->
                         PopupMenu(context, anchor).apply {
@@ -121,7 +154,7 @@ class StreamsAdapter(
                                 if (context.prefs().getBoolean(C.UI_ROUND_USER_IMAGE, true)) {
                                     transformations(CircleCropTransformation())
                                 }
-                                crossfade(true)
+                                crossfade(115)
                                 target(userImage)
                             }.build()
                         )
@@ -184,9 +217,10 @@ class StreamsAdapter(
                         fragment.requireContext().imageLoader.enqueue(
                             ImageRequest.Builder(fragment.requireContext()).apply {
                                 data(item.thumbnail)
+                                placeholder(R.drawable.stream_skeleton)
                                 memoryCacheKeyExtra("minutes", key.toString())
                                 diskCachePolicy(CachePolicy.DISABLED)
-                                crossfade(true)
+                                crossfade(115)
                                 target(thumbnail)
                             }.build()
                         )

@@ -1,0 +1,7 @@
+Lcom/github/andreyasadchy/xtra/XtraApp;
+HSPLcom/github/andreyasadchy/xtra/XtraApp;->onCreate()V
+Lcom/github/andreyasadchy/xtra/ui/main/MainActivity;
+HSPLcom/github/andreyasadchy/xtra/ui/main/MainActivity;->onCreate(Landroid/os/Bundle;)V
+Lcom/github/andreyasadchy/xtra/ui/common/StreamsAdapter;
+Lcom/github/andreyasadchy/xtra/ui/chat/ChatFragment;
+Lcom/github/andreyasadchy/xtra/ui/player/PlayerFragment;

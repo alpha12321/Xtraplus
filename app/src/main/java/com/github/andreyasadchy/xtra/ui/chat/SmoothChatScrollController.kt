@@ -1,5 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.chat
 
+import android.os.SystemClock
 import android.view.Choreographer
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -8,19 +9,48 @@ import kotlin.math.exp
 import kotlin.math.max
 
 /**
- * Vsync-locked smooth auto-scroll controller for live Twitch chat.
+ * Vsync-locked batched smooth auto-scroll controller for live Twitch chat.
  *
- * Instead of snapping abruptly on every incoming message with [RecyclerView.scrollToPosition],
- * this controller uses exponential damping synced to [Choreographer] frames (60/90/120Hz).
- * Single messages glide smoothly into view, while bursts of messages smoothly accelerate
- * without stuttering or resetting velocity.
+ * - Step mode jumps immediately. In slow chats, other modes glide without waiting.
+ * - In busy chats, smooth modes hold still for a reading pause (adaptive or 300 ms) while
+ *   incoming messages queue up, then performs one crisp, smooth glide to bring
+ *   the batch into view and settles cleanly again.
  */
 class SmoothChatScrollController(
     private val recyclerView: RecyclerView,
-    private val smoothEnabled: Boolean,
+    initialMode: String,
     private val onScrollDownVisibilityChanged: (Boolean) -> Unit,
     private val onUserScrollStateChanged: ((Int) -> Unit)? = null,
 ) {
+
+    private var mode = ""
+    private val smoothEnabled get() = mode != "step"
+    private var lastArrival = 0L
+    private var intervalMs = 200.0
+    private var fraction = 0.0
+
+    fun setMotion(value: String) {
+        if (value == mode) return
+        val pending = isFrameLoopRunning || isBatchScheduled
+        cancelPendingBatch()
+        stopFrameLoop()
+        mode = value
+        lastArrival = 0L
+        lastGlideEndTimeMs = 0L
+        intervalMs = 200.0
+        recyclerView.itemAnimator = if (!smoothEnabled) null else {
+            val classic = mode == "classic"
+            ChatItemAnimator(recyclerView.resources.displayMetrics.density * (if (classic) 10f else 5f)).apply {
+                if (!classic) {
+                    addDuration = 120L
+                    moveDuration = 120L
+                }
+            }
+        }
+        if (pending && isAutoScrollEnabled && !isUserDragging) {
+            onMessagesLoaded((recyclerView.adapter?.itemCount ?: 0) - 1)
+        }
+    }
 
     private val choreographer: Choreographer = Choreographer.getInstance()
     private val minStepPx: Int = max(1, (recyclerView.resources.displayMetrics.density * 1.5f).toInt())
@@ -29,8 +59,18 @@ class SmoothChatScrollController(
     private var isUserDragging = false
     private var isProgrammaticScroll = false
     private var isFrameLoopRunning = false
+    private var isBatchScheduled = false
     private var lastFrameTimeNanos = 0L
+    private var lastGlideEndTimeMs = 0L
     private var pendingLayoutFrames = 0
+
+    private val batchScrollRunnable = Runnable {
+        isBatchScheduled = false
+        if (isAutoScrollEnabled && !isUserDragging && recyclerView.isAttachedToWindow) {
+            pendingLayoutFrames = 2
+            startFrameLoop()
+        }
+    }
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -73,12 +113,15 @@ class SmoothChatScrollController(
                 return
             }
 
-            val step = if (remaining > 0) {
+            val step = if (mode == "adaptive" && remaining > 0) {
+                // Carry fractional pixels across frames so a higher refresh rate does not speed up the tail.
+                val exact = remaining * (1 - exp(-21.0 * dtSeconds)) + fraction
+                fraction = exact - exact.toInt()
+                if (remaining <= minStepPx) remaining else exact.toInt().coerceAtMost(remaining)
+            } else if (remaining > 0) {
                 val factor = 1.0 - exp(-DAMPING_RATE * dtSeconds)
                 max(minStepPx, ceil(remaining * factor).toInt()).coerceAtMost(remaining)
             } else {
-                // Fallback when variable item heights make estimated remaining <= 0
-                // while RecyclerView can still scroll a few pixels down.
                 minStepPx
             }
 
@@ -103,6 +146,7 @@ class SmoothChatScrollController(
             when (newState) {
                 RecyclerView.SCROLL_STATE_DRAGGING -> {
                     isUserDragging = true
+                    cancelPendingBatch()
                     stopFrameLoop()
                     onUserScrollStateChanged?.invoke(newState)
                 }
@@ -124,12 +168,11 @@ class SmoothChatScrollController(
             if (isProgrammaticScroll) return
 
             if (dy < 0) {
-                // User scrolled upward to read older messages: pause auto-scroll immediately.
                 isAutoScrollEnabled = false
+                cancelPendingBatch()
                 stopFrameLoop()
                 onScrollDownVisibilityChanged(true)
             } else if (dy > 0 && !recyclerView.canScrollVertically(1)) {
-                // User reached the bottom again: resume auto-scroll.
                 isAutoScrollEnabled = true
                 onScrollDownVisibilityChanged(false)
             }
@@ -138,6 +181,7 @@ class SmoothChatScrollController(
 
     init {
         recyclerView.addOnScrollListener(scrollListener)
+        setMotion(initialMode)
     }
 
     fun onNewMessage(lastIndex: Int) {
@@ -146,12 +190,26 @@ class SmoothChatScrollController(
             scrollInstant(lastIndex)
             return
         }
-        pendingLayoutFrames = 2
-        startFrameLoop()
+        val now = SystemClock.uptimeMillis()
+        if (lastArrival != 0L) {
+            intervalMs = intervalMs * 0.7 + (now - lastArrival).coerceIn(0L, 250L) * 0.3
+        }
+        lastArrival = now
+        if (isFrameLoopRunning || isBatchScheduled) return
+        val pause = if (mode == "classic") BATCH_PAUSE_MS else adaptivePause(intervalMs)
+        val elapsedSinceLastGlide = now - lastGlideEndTimeMs
+        if (elapsedSinceLastGlide >= pause) {
+            pendingLayoutFrames = 2
+            startFrameLoop()
+        } else {
+            isBatchScheduled = true
+            recyclerView.postDelayed(batchScrollRunnable, pause - elapsedSinceLastGlide)
+        }
     }
 
     fun onMessagesLoaded(lastIndex: Int) {
         if (lastIndex < 0 || !isAutoScrollEnabled || isUserDragging) return
+        cancelPendingBatch()
         scrollInstant(lastIndex)
     }
 
@@ -159,6 +217,7 @@ class SmoothChatScrollController(
         if (lastIndex < 0) return
         isAutoScrollEnabled = true
         isUserDragging = false
+        cancelPendingBatch()
         onScrollDownVisibilityChanged(false)
 
         if (!smooth || !smoothEnabled || recyclerView.height == 0) {
@@ -177,6 +236,7 @@ class SmoothChatScrollController(
     }
 
     fun detach() {
+        cancelPendingBatch()
         stopFrameLoop()
         recyclerView.removeOnScrollListener(scrollListener)
     }
@@ -192,6 +252,7 @@ class SmoothChatScrollController(
 
     private fun startFrameLoop() {
         if (isFrameLoopRunning) return
+        fraction = 0.0
         isFrameLoopRunning = true
         lastFrameTimeNanos = 0L
         choreographer.postFrameCallback(frameCallback)
@@ -202,12 +263,21 @@ class SmoothChatScrollController(
         isFrameLoopRunning = false
         lastFrameTimeNanos = 0L
         pendingLayoutFrames = 0
+        lastGlideEndTimeMs = SystemClock.uptimeMillis()
         choreographer.removeFrameCallback(frameCallback)
     }
 
+    private fun cancelPendingBatch() {
+        if (!isBatchScheduled) return
+        isBatchScheduled = false
+        recyclerView.removeCallbacks(batchScrollRunnable)
+    }
+
     companion object {
-        // Exponential damping rate (~90% settled in ~190ms, frame-rate independent)
-        private const val DAMPING_RATE = 12.0
+        // Brief reading pause between smooth glides in busy chats
+        private const val BATCH_PAUSE_MS = 300L
+        // Snappy exponential damping (~90% settled in ~145ms, frame-rate independent)
+        private const val DAMPING_RATE = 16.0
         private const val DEFAULT_FRAME_DT_SECONDS = 1.0 / 60.0
         private const val MAX_SMOOTH_VIEWPORT_MULTIPLIER = 2.5f
         private const val MAX_SMOOTH_JUMP_ITEMS = 25

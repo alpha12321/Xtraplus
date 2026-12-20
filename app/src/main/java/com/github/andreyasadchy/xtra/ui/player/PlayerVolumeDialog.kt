@@ -30,6 +30,11 @@ class PlayerVolumeDialog : BottomSheetDialogFragment() {
     private var _binding: PlayerVolumeBinding? = null
     private val binding get() = _binding!!
 
+    override fun onStart() {
+        super.onStart()
+        dialog?.window?.softenBackdrop()
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = PlayerVolumeBinding.inflate(inflater, container, false)
         return binding.root

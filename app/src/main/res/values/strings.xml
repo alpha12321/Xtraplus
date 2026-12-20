@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Xtra+</string>
+    <string name="app_version_label" translatable="false">v2.63.3</string>
     <string name="notification_downloads_channel_id" translatable="false">xtra_downloads_channel</string>
     <string name="notification_live_channel_id" translatable="false">xtra_live_channel</string>
     <string name="notification_playback_channel_id" translatable="false">xtra_playback_channel</string>
@@ -598,5 +599,11 @@
     <string name="starting_proxy">Starting proxy</string>
     <string name="stopping_proxy">Stopping proxy</string>
     <string name="use_gql_recent_messages">Load recent messages from Twitch when logged in</string>
-    <string name="chat_smooth_animation">Smooth chat animation</string>
+    <string name="chat_smooth_animation">Chat scrolling</string>
+    <string name="pip_show_chat">Show chat in Picture-in-Picture</string>
+    <string name="motion_emotes">Emote providers</string>
+    <string name="motion_messages">Moderation messages</string>
+    <string name="motion_collapse">Hide options  ▴</string>
+    <string name="motion_expand">Show options  ▾</string>
+    <string name="open_twitch_vod">Open in Twitch</string>
 </resources>

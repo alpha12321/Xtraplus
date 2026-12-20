@@ -44,6 +44,11 @@ class PlayerSpeedDialog : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
     private var isUpdatingUi = false
 
+    override fun onStart() {
+        super.onStart()
+        dialog?.window?.softenBackdrop()
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = PlayerSpeedBinding.inflate(inflater, container, false)
         return binding.root

@@ -99,6 +99,12 @@
         app:singleLineTitle="false" />
 
     <Preference
+        android:key="watch_sync"
+        android:title="XtraPlus progress sync"
+        android:dependency="player_use_videopositions"
+        app:iconSpaceReserved="false" />
+
+    <Preference
         android:key="delete_video_positions"
         android:title="@string/delete_video_positions"
         app:iconSpaceReserved="false"

@@ -10,6 +10,10 @@
         android:label="@string/settings" />
     <action
         android:id="@+id/action_global_settingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/settingsFragment" />
     <fragment
         android:id="@+id/themeSettingsFragment"
@@ -17,6 +21,10 @@
         android:label="@string/theme" />
     <action
         android:id="@+id/action_global_themeSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/themeSettingsFragment" />
     <fragment
         android:id="@+id/uiSettingsFragment"
@@ -24,6 +32,10 @@
         android:label="@string/ui_settings" />
     <action
         android:id="@+id/action_global_uiSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/uiSettingsFragment" />
     <fragment
         android:id="@+id/chatSettingsFragment"
@@ -31,6 +43,10 @@
         android:label="@string/chat_settings" />
     <action
         android:id="@+id/action_global_chatSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/chatSettingsFragment" />
     <fragment
         android:id="@+id/playerSettingsFragment"
@@ -38,6 +54,10 @@
         android:label="@string/player_settings" />
     <action
         android:id="@+id/action_global_playerSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/playerSettingsFragment" />
     <fragment
         android:id="@+id/playerButtonSettingsFragment"
@@ -45,6 +65,10 @@
         android:label="@string/player_buttons" />
     <action
         android:id="@+id/action_global_playerButtonSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/playerButtonSettingsFragment" />
     <fragment
         android:id="@+id/playerMenuSettingsFragment"
@@ -52,6 +76,10 @@
         android:label="@string/player_menu_settings" />
     <action
         android:id="@+id/action_global_playerMenuSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/playerMenuSettingsFragment" />
     <fragment
         android:id="@+id/bufferSettingsFragment"
@@ -59,6 +87,10 @@
         android:label="@string/buffer_settings" />
     <action
         android:id="@+id/action_global_bufferSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/bufferSettingsFragment" />
     <fragment
         android:id="@+id/playbackSettingsFragment"
@@ -66,6 +98,10 @@
         android:label="@string/playback_settings" />
     <action
         android:id="@+id/action_global_playbackSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/playbackSettingsFragment" />
     <fragment
         android:id="@+id/apiTokenSettingsFragment"
@@ -73,6 +109,10 @@
         android:label="@string/api_token_settings" />
     <action
         android:id="@+id/action_global_apiTokenSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/apiTokenSettingsFragment" />
     <fragment
         android:id="@+id/downloadSettingsFragment"
@@ -80,6 +120,10 @@
         android:label="@string/download_settings" />
     <action
         android:id="@+id/action_global_downloadSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/downloadSettingsFragment" />
     <fragment
         android:id="@+id/updateSettingsFragment"
@@ -87,6 +131,10 @@
         android:label="@string/update_settings" />
     <action
         android:id="@+id/action_global_updateSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/updateSettingsFragment" />
     <fragment
         android:id="@+id/debugSettingsFragment"
@@ -94,6 +142,10 @@
         android:label="@string/debug_settings" />
     <action
         android:id="@+id/action_global_debugSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/debugSettingsFragment" />
     <fragment
         android:id="@+id/settingsSearchFragment"
@@ -101,6 +153,10 @@
         android:label="" />
     <action
         android:id="@+id/action_global_settingsSearchFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/settingsSearchFragment" />
     <fragment
         android:id="@+id/customProxySettingsFragment"
@@ -108,6 +164,10 @@
         android:label="@string/custom_proxy_settings" />
     <action
         android:id="@+id/action_global_customProxySettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/customProxySettingsFragment" />
     <fragment
         android:id="@+id/streamProxySettingsFragment"
@@ -115,6 +175,10 @@
         android:label="@string/proxy_settings" />
     <action
         android:id="@+id/action_global_streamProxySettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/streamProxySettingsFragment" />
     <fragment
         android:id="@+id/videoSwapSettingsFragment"
@@ -122,5 +186,9 @@
         android:label="@string/video_swap_settings" />
     <action
         android:id="@+id/action_global_videoSwapSettingsFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/videoSwapSettingsFragment" />
 </navigation>

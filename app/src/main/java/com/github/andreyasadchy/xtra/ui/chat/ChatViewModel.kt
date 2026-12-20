@@ -2,6 +2,9 @@ package com.github.andreyasadchy.xtra.ui.chat
 
 import android.content.ContentResolver
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.util.Base64
 import android.util.JsonReader
 import android.util.JsonToken
@@ -53,7 +56,6 @@ import com.github.andreyasadchy.xtra.util.prefs
 import com.github.andreyasadchy.xtra.util.tokenPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,7 +104,37 @@ class ChatViewModel(
     private var pollTimeoutJob: Job? = null
     private var usedPredictionId: String? = null
     private var predictionTimeoutJob: Job? = null
-    private var started = false
+    private var initializedLive = false
+    private val recovery = LiveChatRecovery(viewModelScope, ::openSockets, ::closeSockets)
+    private val connectivity = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private var watching = false
+    private var fallback: Job? = null
+    private val routeListener = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            viewModelScope.launch {
+                if (connectivity.activeNetwork == network) {
+                    recovery.network(network.takeIf { caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) })
+                }
+            }
+        }
+        override fun onLost(network: Network) {
+            viewModelScope.launch {
+                recovery.lost(network)
+                refreshRoute()
+            }
+        }
+        override fun onAvailable(network: Network) {
+            viewModelScope.launch { refreshRoute() }
+        }
+    }
+
+    private fun refreshRoute() {
+        val network = connectivity.activeNetwork
+        recovery.network(network?.takeIf {
+            connectivity.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        })
+    }
+
     var autoReconnect = true
 
     private var chatReplayManager: ChatReplayManager? = null
@@ -162,7 +194,8 @@ class ChatViewModel(
     private val chatters = ConcurrentHashMap<String, Chatter>()
 
     fun startLive(networkLibrary: String?, useGQLRecentMessages: Boolean, recentMessagesUrl: String?, channelId: String?, channelLogin: String?, channelName: String?, streamId: String?) {
-        if (chatReadIRCSocket == null && chatReadWebSocket == null && eventSub == null && channelLogin != null) {
+        if (!initializedLive && channelLogin != null && autoReconnect) {
+            initializedLive = true
             messageLimit = applicationContext.prefs().getInt(C.CHAT_LIMIT, 600)
             this.streamId = streamId
             startLiveChat(channelId, channelLogin)
@@ -191,7 +224,7 @@ class ChatViewModel(
     }
 
     fun resumeLive(channelId: String?, channelLogin: String?) {
-        if ((chatReadJob?.isActive == false) && channelLogin != null && autoReconnect) {
+        if (initializedLive && channelLogin != null && autoReconnect) {
             startLiveChat(channelId, channelLogin)
         }
     }
@@ -204,6 +237,7 @@ class ChatViewModel(
 
     override fun onCleared() {
         stopLiveChat()
+        if (watching) connectivity.unregisterNetworkCallback(routeListener)
         stopReplayChat()
         pollSecondsLeft.value = null
         pollTimer?.cancel()
@@ -1105,8 +1139,20 @@ class ChatViewModel(
     }
 
     fun startLiveChat(channelId: String?, channelLogin: String) {
-        stopLiveChat()
-        started = true
+        if (!watching && fallback == null) {
+            watching = runCatching { connectivity.registerDefaultNetworkCallback(routeListener) }.isSuccess
+            if (!watching) fallback = viewModelScope.launch {
+                while (true) {
+                    delay(3000L)
+                    if (recovery.wanted) refreshRoute()
+                }
+            }
+        }
+        refreshRoute()
+        recovery.start(channelId, channelLogin)
+    }
+
+    private fun openSockets(channelId: String?, channelLogin: String): Job? {
         val gqlHeaders = TwitchApiHelper.getGQLHeaders(applicationContext, true)
         val helixHeaders = TwitchApiHelper.getHelixHeaders(applicationContext)
         val networkLibrary = applicationContext.prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP)
@@ -1142,9 +1188,7 @@ class ChatViewModel(
             } else {
                 val useSSL = applicationContext.prefs().getBoolean(C.CHAT_USE_SSL, true)
                 chatReadIRCSocket = ChatReadIRCSocket(useSSL, channelLogin, ChatReadListener(channelLogin, nameDisplay, showUserNotice, showClearMsg, showClearChat, usePubSub, networkLibrary, isLoggedIn, accountId, channelId))
-                chatReadJob = viewModelScope.launch(Dispatchers.IO) {
-                    chatReadIRCSocket?.start()
-                }
+                chatReadJob = chatReadIRCSocket?.let { socket -> viewModelScope.launch(Dispatchers.IO) { socket.start() } }
                 if (isLoggedIn && (!gqlToken.isNullOrBlank() || !helixHeaders[C.HEADER_TOKEN].isNullOrBlank() && !useApiChatMessages)) {
                     chatWriteIRCSocket = ChatWriteIRCSocket(
                         useSSL = useSSL,
@@ -1153,9 +1197,7 @@ class ChatViewModel(
                         channelLogin = channelLogin,
                         listener = ChatWriteListener(channelId, showWebSocketDebugInfo)
                     )
-                    chatWriteJob = viewModelScope.launch(Dispatchers.IO) {
-                        chatWriteIRCSocket?.start()
-                    }
+                    chatWriteJob = chatWriteIRCSocket?.let { socket -> viewModelScope.launch(Dispatchers.IO) { socket.start() } }
                 }
             }
         }
@@ -1211,55 +1253,46 @@ class ChatViewModel(
                 }
             }
         }
+        return chatReadJob
     }
 
-    fun stopLiveChat() {
-        if (started) {
-            started = false
-            if (chatReadIRCSocket != null) {
-                MainScope().launch(Dispatchers.IO) {
-                    chatReadIRCSocket?.disconnect(chatReadJob)
-                }
-            } else {
-                if (chatReadWebSocket != null) {
-                    MainScope().launch(Dispatchers.IO) {
-                        chatReadWebSocket?.disconnect(chatReadJob)
-                    }
-                } else {
-                    if (eventSub != null) {
-                        MainScope().launch(Dispatchers.IO) {
-                            eventSub?.disconnect(chatReadJob)
-                        }
-                    }
-                }
-            }
-            if (chatWriteIRCSocket != null) {
-                MainScope().launch(Dispatchers.IO) {
-                    chatWriteIRCSocket?.disconnect(chatWriteJob)
-                }
-            } else {
-                if (chatWriteWebSocket != null) {
-                    MainScope().launch(Dispatchers.IO) {
-                        chatWriteWebSocket?.disconnect(chatWriteJob)
-                    }
-                }
-            }
-            if (hermesWebSocket != null) {
-                MainScope().launch(Dispatchers.IO) {
-                    hermesWebSocket?.disconnect(pubSubJob)
-                }
-            }
-            if (stvEventApi != null) {
-                MainScope().launch(Dispatchers.IO) {
-                    stvEventApi?.disconnect(stvEventApiJob)
-                }
-            }
+    fun stopLiveChat() = recovery.stop()
+
+    private fun closeSockets() {
+        // Capture each pair before starting asynchronous cleanup. An old close must
+        // never dereference a replacement socket or cancel the next reader.
+        val read = chatReadJob
+        val write = chatWriteJob
+        val pub = pubSubJob
+        val emotes = stvEventApiJob
+        chatReadJob = null
+        chatWriteJob = null
+        pubSubJob = null
+        stvEventApiJob = null
+        read?.cancel()
+        write?.cancel()
+        pub?.cancel()
+        emotes?.cancel()
+        fun release(disconnect: suspend () -> Unit) {
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { disconnect() } }
         }
+        chatReadIRCSocket?.let { socket -> release { socket.disconnect(read) } }
+        chatReadWebSocket?.let { socket -> release { socket.disconnect(read) } }
+        eventSub?.let { socket -> release { socket.disconnect(read) } }
+        chatWriteIRCSocket?.let { socket -> release { socket.disconnect(write) } }
+        chatWriteWebSocket?.let { socket -> release { socket.disconnect(write) } }
+        hermesWebSocket?.let { socket -> release { socket.disconnect(pub) } }
+        stvEventApi?.let { socket -> release { socket.disconnect(emotes) } }
+        chatReadIRCSocket = null
+        chatReadWebSocket = null
+        eventSub = null
+        chatWriteIRCSocket = null
+        chatWriteWebSocket = null
+        hermesWebSocket = null
+        stvEventApi = null
     }
 
-    fun isActive(): Boolean? {
-        return chatReadJob?.isActive
-    }
+    fun isActive(): Boolean = recovery.wanted
 
     fun disconnect() {
         stopLiveChat()

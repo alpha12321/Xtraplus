@@ -2,6 +2,7 @@ package com.github.andreyasadchy.xtra.ui.main
 
 import android.app.ActivityOptions
 import android.app.PictureInPictureParams
+import android.util.Rational
 import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -40,6 +41,7 @@ import androidx.core.content.res.use
 import androidx.core.net.toUri
 import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -136,9 +138,15 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         prefs = prefs()
         migrateSettings()
-        if (tokenPrefs().getLong(C.UPDATE_LAST_CHECKED, 0) <= 0L) {
-            tokenPrefs().edit {
-                putLong(C.UPDATE_LAST_CHECKED, System.currentTimeMillis())
+        if (!prefs.getBoolean("xtraplus_updates_2633", false)) {
+            val source = prefs.getString(C.UPDATE_URL, null)
+            prefs.edit {
+                if (source.isNullOrBlank() || source == "https://api.github.com/repos/crackededed/xtra/releases/tags/latest") {
+                    putString(C.UPDATE_URL, C.RELEASE_API)
+                    putBoolean(C.UPDATE_CHECK_ENABLED, true)
+                    putString(C.UPDATE_CHECK_FREQUENCY, "1")
+                }
+                putBoolean("xtraplus_updates_2633", true)
             }
         }
         lifecycleScope.launch {
@@ -227,16 +235,7 @@ class MainActivity : AppCompatActivity() {
                                         this@MainActivity
                                     )
                                 }
-                                if (!TwitchApiHelper.checkedUpdates &&
-                                    prefs.getBoolean(C.UPDATE_CHECK_ENABLED, false) &&
-                                    (prefs.getString(C.UPDATE_CHECK_FREQUENCY, "7")?.toIntOrNull() ?: 7) * 86400000 + tokenPrefs().getLong(C.UPDATE_LAST_CHECKED, 0) < System.currentTimeMillis()
-                                ) {
-                                    viewModel.checkUpdates(
-                                        prefs.getString(C.NETWORK_LIBRARY, C.OKHTTP),
-                                        prefs.getString(C.UPDATE_URL, null) ?: "https://api.github.com/repos/crackededed/xtra/releases/tags/latest",
-                                        tokenPrefs().getLong(C.UPDATE_LAST_CHECKED, 0)
-                                    )
-                                }
+                                checkForRelease()
                             }
                         }
                         viewModel.checkNetworkStatus.value = false
@@ -626,8 +625,22 @@ class MainActivity : AppCompatActivity() {
         setNavBarColor(newConfig.orientation == Configuration.ORIENTATION_PORTRAIT)
     }
 
+    private fun checkForRelease() {
+        if (!prefs.getBoolean(C.UPDATE_CHECK_ENABLED, true)) return
+        val now = System.currentTimeMillis()
+        val interval = (prefs.getString(C.UPDATE_CHECK_FREQUENCY, "1")?.toLongOrNull() ?: 1L)
+            .coerceIn(1L, 3650L) * 86400000L
+        if (now - prefs.getLong("last_release_poll", 0L) < interval) return
+        prefs.edit { putLong("last_release_poll", now) }
+        viewModel.checkUpdates(prefs.getString(C.NETWORK_LIBRARY, C.OKHTTP),
+            prefs.getString(C.UPDATE_URL, null) ?: C.RELEASE_API,
+            tokenPrefs().getLong(C.UPDATE_LAST_CHECKED, 0))
+    }
+
     override fun onResume() {
         super.onResume()
+        com.github.andreyasadchy.xtra.repository.WatchSync.refresh(this)
+        if (viewModel.isNetworkAvailable.value == true) checkForRelease()
         restorePlayerFragment()
     }
 
@@ -667,7 +680,12 @@ class MainActivity : AppCompatActivity() {
             (playerFragment as? PlayerFragment)?.canEnterPictureInPicture() == true
         ) {
             try {
-                enterPictureInPictureMode(PictureInPictureParams.Builder().build())
+                enterPictureInPictureMode(
+                    PictureInPictureParams.Builder().apply {
+                        val showChat = prefs.getBoolean(C.PLAYER_PIP_CHAT, true) && !prefs.getBoolean(C.CHAT_DISABLE, false)
+                        setAspectRatio(if (showChat) Rational(9, 16) else Rational(16, 9))
+                    }.build()
+                )
             } catch (e: IllegalStateException) {
                 //device doesn't support PIP
             }
@@ -876,7 +894,9 @@ class MainActivity : AppCompatActivity() {
 
 //Navigation listeners
 
-    fun startStream(stream: Stream) {
+    fun startStream(stream: Stream) = startStream(stream, null)
+
+    fun startStream(stream: Stream, preview: android.widget.ImageView?) {
         (playerFragment as? ExoPlayerFragment)?.close(deleteStates = false)
         viewModel.savePlaybackState(PlaybackState(
             type = BasePlaybackService.STREAM,
@@ -898,6 +918,43 @@ class MainActivity : AppCompatActivity() {
             else -> ExoPlayerFragment()
         }
         startPlayer(fragment)
+        if (preview != null && preview.isShown && preview.width > 0 && preview.height > 0) {
+            expandPreview(preview)
+        }
+    }
+
+    // Use a temporary image above the SurfaceView while the player is being laid out.
+    private fun expandPreview(source: android.widget.ImageView) {
+        val image = source.drawable?.constantState?.newDrawable(resources) ?: return
+        val host = binding.playerContainer
+        val bounds = android.graphics.Rect(0, 0, source.width, source.height)
+        val origin = IntArray(2)
+        val base = IntArray(2)
+        source.getLocationInWindow(origin)
+        host.getLocationInWindow(base)
+        bounds.offset(origin[0] - base[0], origin[1] - base[1])
+        val overlay = android.widget.ImageView(this).apply {
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            setImageDrawable(image)
+            layout(bounds.left, bounds.top, bounds.right, bounds.bottom)
+            pivotX = 0f
+            pivotY = 0f
+        }
+        host.doOnPreDraw {
+            val target = host.findViewById<android.view.View>(R.id.playerLayout)
+            if (target == null || target.width == 0 || target.height == 0 || !host.isAttachedToWindow) {
+                host.overlay.remove(overlay)
+            } else {
+                host.overlay.add(overlay)
+                target.getLocationInWindow(origin)
+                val scale = minOf(target.width.toFloat() / bounds.width(), target.height.toFloat() / bounds.height())
+                overlay.animate().translationX(origin[0] - base[0] - bounds.left + (target.width - bounds.width() * scale) / 2)
+                    .translationY(origin[1] - base[1] - bounds.top + (target.height - bounds.height() * scale) / 2)
+                    .scaleX(scale).scaleY(scale).alpha(0f).setDuration(230L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .withEndAction { host.overlay.remove(overlay) }.start()
+            }
+        }
     }
 
     fun startVideo(video: Video, offset: Long?, ignoreSavedPosition: Boolean = false, qualities: String? = null) {
@@ -1002,7 +1059,13 @@ class MainActivity : AppCompatActivity() {
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
             prefs.getBoolean(C.PLAYER_PICTURE_IN_PICTURE, true)
         ) {
-            setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(true).build())
+            setPictureInPictureParams(
+                PictureInPictureParams.Builder().apply {
+                    setAutoEnterEnabled(true)
+                    val showChat = prefs.getBoolean(C.PLAYER_PIP_CHAT, true) && !prefs.getBoolean(C.CHAT_DISABLE, false)
+                    setAspectRatio(if (showChat) Rational(9, 16) else Rational(16, 9))
+                }.build()
+            )
         }
     }
 
@@ -1165,8 +1228,19 @@ class MainActivity : AppCompatActivity() {
             } else {
                 binding.navBarContainer.visibility = View.GONE
             }
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: android.view.View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, 26f * resources.displayMetrics.density)
+                }
+            }
             setupWithNavController(navController)
             setOnItemSelectedListener {
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                findViewById<android.view.View>(it.itemId)?.let { tab ->
+                    tab.scaleX = .91f
+                    tab.scaleY = .91f
+                    tab.animate().scaleX(1f).scaleY(1f).setDuration(175L).start()
+                }
                 NavigationUI.onNavDestinationSelected(it, navController)
                 return@setOnItemSelectedListener true
             }

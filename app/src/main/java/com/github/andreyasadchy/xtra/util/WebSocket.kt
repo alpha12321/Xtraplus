@@ -39,7 +39,7 @@ class WebSocket(
     private val headers: Map<String, String>? = null,
     private val sendPings: Boolean = false,
 ) {
-    private var socket: Socket? = null
+    @Volatile private var socket: Socket? = null
     private var inputStream: InputStream? = null
     private var outputStream: OutputStream? = null
     private var pingTimer: Timer? = null
@@ -99,6 +99,10 @@ class WebSocket(
             SSLContext.getDefault().socketFactory
         }
         socket = socketFactory.createSocket(host, 443)
+        if (!isActive) {
+            socket?.close()
+            ensureActive()
+        }
         inputStream = socket?.inputStream
         outputStream = socket?.outputStream
         val reader = BufferedReader(InputStreamReader(inputStream))
@@ -380,6 +384,9 @@ class WebSocket(
             outputStream?.let { output.writeTo(it) }
         }
     }
+
+    // A retired chat transport must wake blocked reads, even on a dead network.
+    suspend fun abort() = close()
 
     suspend fun disconnect() = withContext(Dispatchers.IO) {
         pingTimer?.cancel()

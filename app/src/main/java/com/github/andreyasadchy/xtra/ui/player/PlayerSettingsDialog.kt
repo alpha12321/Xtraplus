@@ -39,6 +39,11 @@ class PlayerSettingsDialog : BottomSheetDialogFragment() {
     private var _binding: PlayerSettingsBinding? = null
     private val binding get() = _binding!!
 
+    override fun onStart() {
+        super.onStart()
+        dialog?.window?.softenBackdrop()
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = PlayerSettingsBinding.inflate(inflater, container, false)
         return binding.root
@@ -52,6 +57,27 @@ class PlayerSettingsDialog : BottomSheetDialogFragment() {
         val arguments = requireArguments()
         val type = arguments.getString(TYPE)
         with(binding) {
+            if (type != BasePlaybackService.CLIP && !requireContext().prefs().getBoolean(C.CHAT_DISABLE, false)) {
+                val prefs = requireContext().prefs()
+                val values = resources.getStringArray(R.array.chatMotionValues)
+                val labels = resources.getStringArray(R.array.chatMotionLabels)
+                val selected = values.indexOf(prefs.getString(C.CHAT_MOTION_MODE, "adaptive") ?: "adaptive").coerceAtLeast(0)
+                menuChatMotion.visibility = View.VISIBLE
+                menuChatMotion.text = getString(R.string.chat_smooth_animation) + " · " + labels[selected].substringBefore(" ·")
+                menuChatMotion.setOnClickListener {
+                    val player = parentFragment as? PlayerFragment ?: return@setOnClickListener
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.chat_smooth_animation)
+                        .setSingleChoiceItems(labels, selected) { dialog, index ->
+                            prefs.edit { putString(C.CHAT_MOTION_MODE, values[index]) }
+                            player.applyChatMotion()
+                            dialog.dismiss()
+                            dismissAllowingStateLoss()
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show().also { picker = it }
+                }
+            }
             if (type != BasePlaybackService.STREAM && requireContext().prefs().getBoolean(C.PLAYER_MENU_SPEED, false)) {
                 menuSpeed.visibility = View.VISIBLE
                 menuSpeed.setOnClickListener {
@@ -134,6 +160,11 @@ class PlayerSettingsDialog : BottomSheetDialogFragment() {
                 }
             }
             if (type == BasePlaybackService.VIDEO) {
+                menuTwitchVod.visibility = View.VISIBLE
+                menuTwitchVod.setOnClickListener {
+                    (parentFragment as? PlayerFragment)?.openTwitchVod()
+                    dismiss()
+                }
                 if (arguments.getBoolean(VOD_GAMES)) {
                     setVodGames()
                 }
@@ -295,7 +326,11 @@ class PlayerSettingsDialog : BottomSheetDialogFragment() {
         }
     }
 
+    private var picker: android.app.Dialog? = null
+
     override fun onDestroyView() {
+        picker?.dismiss()
+        picker = null
         super.onDestroyView()
         _binding = null
     }

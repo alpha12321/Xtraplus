@@ -30,15 +30,19 @@ class ChatReadWebSocket(
         pingTimer?.cancel()
         pongTimer?.cancel()
         job?.cancel()
-        webSocket?.disconnect()
+        webSocket?.abort()
     }
 
     private suspend fun startPingTimer() = withContext(Dispatchers.IO) {
         pingTimer = Timer().apply {
-            schedule(270000) {
+            schedule(45000) {
                 webSocket?.coroutineScope?.launch {
-                    webSocket?.write("PING")
-                    startPongTimer()
+                    try {
+                        startPongTimer()
+                        webSocket?.write("PING")
+                    } catch (_: java.io.IOException) {
+                        webSocket?.abort()
+                    }
                 }
             }
         }
@@ -82,12 +86,12 @@ class ChatReadWebSocket(
                     it.startsWith("PING") -> {
                         webSocket.write("PONG")
                     }
-                    it.startsWith("PONG") -> {
+                    it.startsWith("PONG") || it.substringAfter(" ").startsWith("PONG ") -> {
                         pingTimer?.cancel()
                         pongTimer?.cancel()
                         startPingTimer()
                     }
-                    it.startsWith("RECONNECT") -> {
+                    it.startsWith("RECONNECT") || it.substringAfter(" ").substringBefore(" ") == "RECONNECT" -> {
                         pingTimer?.cancel()
                         pongTimer?.cancel()
                         webSocket.disconnect()

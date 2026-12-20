@@ -21,7 +21,7 @@ class ChatReadIRCSocket(
     private val channelLogin: String,
     private val listener: ChatReadWebSocket.Listener,
 ) {
-    private var socket: Socket? = null
+    @Volatile private var socket: Socket? = null
     private var reader: BufferedReader? = null
     private var writer: BufferedWriter? = null
 
@@ -30,7 +30,8 @@ class ChatReadIRCSocket(
             try {
                 connect()
                 var line = reader?.readLine()
-                while (line != null) {
+                while (isActive && line != null) {
+                    if (line.substringAfter(" ").substringBefore(" ") == "RECONNECT") break
                     if (line.startsWith("PING")) {
                         write("PONG :tmi.twitch.tv")
                         writer?.flush()
@@ -68,6 +69,10 @@ class ChatReadIRCSocket(
             socketFactory.createSocket("irc.twitch.tv", 6697)
         } else {
             Socket("irc.twitch.tv", 6667)
+        }
+        if (!isActive) {
+            socket?.close()
+            return@withContext
         }
         reader = BufferedReader(InputStreamReader(socket?.inputStream))
         writer = BufferedWriter(OutputStreamWriter(socket?.outputStream))

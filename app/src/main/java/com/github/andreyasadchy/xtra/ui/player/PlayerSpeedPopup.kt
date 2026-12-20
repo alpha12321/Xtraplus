@@ -126,6 +126,12 @@ class PlayerSpeedPopup(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             true,
         ).apply {
+            enterTransition = android.transition.TransitionSet().apply {
+                addTransition(android.transition.Fade())
+                addTransition(android.transition.Slide(android.view.Gravity.TOP))
+                duration = 150L
+            }
+            exitTransition = android.transition.Fade().apply { duration = 100L }
             isOutsideTouchable = true
             elevation = 14f * density
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))

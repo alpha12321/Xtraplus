@@ -3,6 +3,8 @@ name: Build Xtra+
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
 
 permissions:
@@ -37,6 +39,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete latest -y || true
-          git tag -f latest && git push -f origin tag latest
-          gh release create latest --title "Xtra+ Latest" --notes "Automated release build" --latest app/build/outputs/apk/release/*.apk
+          set -euo pipefail
+          apk=(app/build/outputs/apk/release/XtraPlus-*-release.apk)
+          test -f "${apk[0]}"
+          version=$(basename "${apk[0]}" -release.apk)
+          tag="v${version#XtraPlus-}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Increase versionName and versionCode to publish a new build."
+            exit 0
+          fi
+          gh release create "$tag" "${apk[0]}" --target "$GITHUB_SHA" --title "Xtra+ $tag" --generate-notes --latest

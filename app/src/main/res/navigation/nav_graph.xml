@@ -38,6 +38,10 @@
     </fragment>
     <action
         android:id="@+id/action_global_gamesFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/gamesFragment" />
     <fragment
         android:id="@+id/topFragment"
@@ -55,6 +59,10 @@
     </fragment>
     <action
         android:id="@+id/action_global_topFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/topFragment" />
     <fragment
         android:id="@+id/followPagerFragment"
@@ -73,6 +81,10 @@
         android:name="com.github.andreyasadchy.xtra.ui.search.SearchPagerFragment" />
     <action
         android:id="@+id/action_global_searchPagerFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/searchPagerFragment" />
     <fragment
         android:id="@+id/gamePagerFragment"
@@ -114,6 +126,10 @@
     </fragment>
     <action
         android:id="@+id/action_global_gamePagerFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/gamePagerFragment" />
     <fragment
         android:id="@+id/gameMediaFragment"
@@ -155,6 +171,10 @@
     </fragment>
     <action
         android:id="@+id/action_global_gameMediaFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/gameMediaFragment" />
     <fragment
         android:id="@+id/channelPagerFragment"
@@ -191,6 +211,10 @@
     </fragment>
     <action
         android:id="@+id/action_global_channelPagerFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/channelPagerFragment" />
     <fragment
         android:id="@+id/teamFragment"
@@ -203,5 +227,9 @@
     </fragment>
     <action
         android:id="@+id/action_global_teamFragment"
+        app:enterAnim="@animator/axis_forward"
+        app:exitAnim="@animator/axis_leave"
+        app:popEnterAnim="@animator/axis_returning"
+        app:popExitAnim="@animator/axis_backward"
         app:destination="@id/teamFragment" />
 </navigation>

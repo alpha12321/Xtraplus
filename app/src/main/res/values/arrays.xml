@@ -343,4 +343,12 @@
         <item>followed</item>
         <item>disabled</item>
     </string-array>
+    <string-array name="chatMotionLabels">
+        <item>Adaptive · smooth, 80–180 ms pauses</item>
+        <item>Classic · smooth, 300 ms pauses</item>
+        <item>Twitch-style · instant steps</item>
+    </string-array>
+    <string-array name="chatMotionValues" translatable="false">
+        <item>adaptive</item><item>classic</item><item>step</item>
+    </string-array>
 </resources>

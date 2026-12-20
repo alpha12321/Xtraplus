@@ -1075,17 +1075,22 @@ class MainViewModel(
                             }
                         }
                     }
-                    response["assets"]?.jsonArray?.find {
-                        it.jsonObject.getValue("content_type").jsonPrimitive.contentOrNull == "application/vnd.android.package-archive"
-                    }?.jsonObject?.let { obj ->
-                        obj.getValue("updated_at").jsonPrimitive.contentOrNull?.let {
-                            Instant.parseOrNull(it)?.toEpochMilliseconds()?.takeIf { ms -> ms > 0 }
-                        }?.let {
-                            if (it > lastChecked) {
-                                updateSize = obj["size"]?.jsonPrimitive?.longOrNull
-                                obj.getValue("browser_download_url").jsonPrimitive.contentOrNull
-                            } else null
+                    val official = url == com.github.andreyasadchy.xtra.util.C.RELEASE_API
+                    response["assets"]?.jsonArray?.firstOrNull { entry ->
+                        val asset = entry.jsonObject
+                        if (official) {
+                            val file = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                            val link = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                            link.startsWith("https://github.com/alpha12321/Xtraplus/releases/download/", ignoreCase = true) &&
+                                link.endsWith("/$file") && com.github.andreyasadchy.xtra.util.newerRelease(
+                                    file, com.github.andreyasadchy.xtra.BuildConfig.VERSION_NAME)
+                        } else {
+                            asset["content_type"]?.jsonPrimitive?.contentOrNull == "application/vnd.android.package-archive" &&
+                                (asset["updated_at"]?.jsonPrimitive?.contentOrNull?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L) > lastChecked
                         }
+                    }?.jsonObject?.let { asset ->
+                        updateSize = asset["size"]?.jsonPrimitive?.longOrNull
+                        asset["browser_download_url"]?.jsonPrimitive?.contentOrNull
                     }
                 } catch (e: Exception) {
                     null

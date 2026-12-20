@@ -59,6 +59,14 @@
 
     <SwitchPreferenceCompat
         android:defaultValue="true"
+        android:key="player_pip_chat"
+        android:icon="@drawable/baseline_speaker_notes_black_24"
+        android:title="@string/pip_show_chat"
+        app:iconSpaceReserved="true"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
         android:key="player_background_audio"
         android:icon="@drawable/baseline_audiotrack_black_24"
         android:title="@string/use_background_audio"

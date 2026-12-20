@@ -7,6 +7,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import com.github.andreyasadchy.xtra.repository.WatchSync
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -71,10 +72,6 @@ import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import com.github.andreyasadchy.xtra.util.prefs
 import com.github.andreyasadchy.xtra.util.tokenPrefs
 import com.google.android.material.appbar.AppBarLayout
-import com.google.mlkit.common.model.DownloadConditions
-import com.google.mlkit.common.model.RemoteModelManager
-import com.google.mlkit.nl.translate.TranslateLanguage
-import com.google.mlkit.nl.translate.TranslateRemoteModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -87,11 +84,26 @@ import kotlin.time.Duration.Companion.milliseconds
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
+    override fun finish() {
+        super.finish()
+        if (Build.VERSION.SDK_INT < 34) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(R.anim.page_restore, R.anim.page_close)
+        }
+    }
+
     private var changed = false
     var searchItem: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(android.app.Activity.OVERRIDE_TRANSITION_OPEN, R.anim.page_open, R.anim.page_under)
+            overrideActivityTransition(android.app.Activity.OVERRIDE_TRANSITION_CLOSE, R.anim.page_restore, R.anim.page_close)
+        } else if (savedInstanceState == null) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(R.anim.page_open, R.anim.page_under)
+        }
         if (savedInstanceState?.getBoolean(KEY_CHANGED) == true) {
             setResult()
         }
@@ -444,7 +456,7 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>("check_updates")?.setOnPreferenceClickListener {
                 viewModel.checkUpdates(
                     requireContext().prefs().getString(C.NETWORK_LIBRARY, C.OKHTTP),
-                    requireContext().prefs().getString(C.UPDATE_URL, null) ?: "https://api.github.com/repos/crackededed/xtra/releases/tags/latest",
+                    requireContext().prefs().getString(C.UPDATE_URL, null) ?: C.RELEASE_API,
                     requireContext().tokenPrefs().getLong(C.UPDATE_LAST_CHECKED, 0)
                 )
                 true
@@ -922,6 +934,28 @@ class SettingsActivity : AppCompatActivity() {
     class ChatSettingsFragment : MaterialPreferenceFragment() {
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.chat_preferences, rootKey)
+            fun fold(titleId: Int, vararg keys: String) {
+                val rows = keys.mapNotNull { findPreference<Preference>(it) }
+                if (rows.isEmpty()) return
+                val header = Preference(requireContext()).apply {
+                    title = getString(titleId)
+                    summary = getString(R.string.motion_collapse)
+                    isIconSpaceReserved = false
+                    isPersistent = false
+                    order = rows.first().order - 1
+                    setOnPreferenceClickListener {
+                        val expand = !rows.first().isVisible
+                        rows.forEach { row -> row.isVisible = expand }
+                        summary = getString(if (expand) R.string.motion_collapse else R.string.motion_expand)
+                        true
+                    }
+                }
+                preferenceScreen.addPreference(header)
+            }
+            val existing = (0 until preferenceScreen.preferenceCount).map { preferenceScreen.getPreference(it) }
+            existing.forEachIndexed { index, row -> row.order = index * 2 }
+            fold(R.string.motion_emotes, "chat_enable_stv", "chat_enable_bttv", "chat_enable_ffz")
+            fold(R.string.motion_messages, "chat_show_usernotice", "chat_show_clearmsg", "chat_show_clearchat")
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
                 findPreference<ListPreference>(C.CHAT_IMAGE_LIBRARY)?.apply {
                     setEntries(R.array.imageLibraryEntriesNoWebp)
@@ -938,53 +972,9 @@ class SettingsActivity : AppCompatActivity() {
                     true
                 }
             }
-            if (Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a") {
-                val languages = TranslateLanguage.getAllLanguages()
-                val names = languages.map { Locale.forLanguageTag(it).displayLanguage }.toTypedArray()
-                findPreference<Preference>("downloaded_languages")?.setOnPreferenceClickListener {
-                    val modelManager = RemoteModelManager.getInstance()
-                    modelManager.getDownloadedModels(TranslateRemoteModel::class.java)
-                        .addOnSuccessListener { models ->
-                            val downloaded = models.map { it.language }
-                            val checked = languages.map { downloaded.contains(it) }.toBooleanArray()
-                            val selectedItems = downloaded.toMutableList()
-                            requireActivity().getAlertDialogBuilder()
-                                .setMultiChoiceItems(names, checked) { _, which, isChecked ->
-                                    languages.getOrNull(which)?.let { language ->
-                                        if (isChecked) {
-                                            if (!selectedItems.contains(language)) {
-                                                selectedItems.add(language)
-                                            }
-                                        } else {
-                                            selectedItems.remove(language)
-                                        }
-                                    }
-                                }
-                                .setPositiveButton(android.R.string.ok) { _, _ ->
-                                    downloaded.filter { !selectedItems.contains(it) }.forEach {
-                                        modelManager.deleteDownloadedModel(TranslateRemoteModel.Builder(it).build())
-                                    }
-                                    selectedItems.filter { !downloaded.contains(it) }.forEach {
-                                        modelManager.download(
-                                            TranslateRemoteModel.Builder(it).build(),
-                                            DownloadConditions.Builder().build()
-                                        )
-                                    }
-                                }
-                                .setNegativeButton(getString(android.R.string.cancel), null)
-                                .show()
-                        }
-                    true
-                }
-                findPreference<ListPreference>("chat_translate_target")?.apply {
-                    entries = names
-                    entryValues = languages.toTypedArray()
-                }
-            } else {
-                findPreference<SwitchPreferenceCompat>("chat_translate")?.isVisible = false
-                findPreference<Preference>("downloaded_languages")?.isVisible = false
-                findPreference<ListPreference>("chat_translate_target")?.isVisible = false
-            }
+            findPreference<SwitchPreferenceCompat>("chat_translate")?.isVisible = false
+            findPreference<Preference>("downloaded_languages")?.isVisible = false
+            findPreference<ListPreference>("chat_translate_target")?.isVisible = false
         }
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -1018,10 +1008,56 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     class PlayerSettingsFragment : MaterialPreferenceFragment() {
+        private val createSync = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) {
+            it?.let { uri -> linkFile(uri,true) }
+        }
+        private val openSync = registerForActivityResult(ActivityResultContracts.OpenDocument()) {
+            it?.let { uri -> linkFile(uri,false) }
+        }
+        private fun linkFile(uri: android.net.Uri, create: Boolean) {
+            val app = requireContext().applicationContext
+            val id = WatchSync.user(app) ?: return
+            lifecycleScope.launch {
+                val ok = WatchSync.sync(app,id,uri,true,create)
+                Toast.makeText(app,if (ok) "Progress synced" else "Choose a writable XtraPlus file for this Twitch account",Toast.LENGTH_LONG).show()
+                syncSummary()
+            }
+        }
+        private fun syncSummary() {
+            val c = context ?: return
+            val id = WatchSync.user(c)
+            findPreference<Preference>("watch_sync")?.summary = when {
+                id == null -> "Sign in to Twitch first"
+                WatchSync.linked(c,id) -> WatchSync.status(c,id) ?: "Linked"
+                else -> "Link a private cloud file across XtraPlus devices"
+            }
+        }
+        private fun chooseSync() {
+            val c = requireContext()
+            val id = WatchSync.user(c) ?: return
+            val dialog = requireActivity().getAlertDialogBuilder().setTitle("Sync watch progress")
+            if (WatchSync.linked(c,id)) {
+                dialog.setMessage("Sync uses your selected file. Clearing saved progress also clears synced positions. Unlinking keeps local positions.")
+                    .setPositiveButton("Sync now") { _,_ ->
+                        lifecycleScope.launch { WatchSync.refresh(c)?.join(); syncSummary() }
+                    }.setNeutralButton("Unlink") { _,_ -> WatchSync.unlink(c,id); syncSummary() }
+            } else {
+                dialog.setMessage("Create a private file in cloud storage, then open that same file on other XtraPlus devices signed in to this Twitch account. The file contains your numeric account ID, video IDs, timestamps and positions. Previous device-only history stays separate. This does not update the Twitch app.")
+                    .setPositiveButton("Create file") { _,_ -> createSync.launch("XtraPlus-progress.txt") }
+                    .setNeutralButton("Open file") { _,_ -> openSync.launch(arrayOf("*/*")) }
+            }
+            dialog.setNegativeButton(android.R.string.cancel,null).show()
+        }
+
         private val viewModel: SettingsViewModel by activityViewModels { SettingsViewModelFactory }
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.player_preferences, rootKey)
+            syncSummary()
+            findPreference<Preference>("watch_sync")?.setOnPreferenceClickListener {
+                chooseSync()
+                true
+            }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
                 findPreference<SwitchPreferenceCompat>(C.PLAYER_BACKGROUND_AUDIO_PIP_CLOSED)?.isVisible = false
                 findPreference<SwitchPreferenceCompat>(C.PLAYER_BACKGROUND_AUDIO_PIP_LOCKED)?.isVisible = false

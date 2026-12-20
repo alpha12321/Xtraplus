@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.util.Rational
 import android.app.RemoteAction
 import android.content.Context
 import android.content.Intent
@@ -128,7 +129,24 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     private var backgroundColor: Int? = null
     private var backgroundVisible = false
 
+    private val settleCurve = android.animation.TimeInterpolator { t ->
+        // Critically damped step response normalized to reach the exact endpoint.
+        val a = t * 7.0
+        ((1.0 - (1.0 + a) * kotlin.math.exp(-a)) / (1.0 - 8.0 * kotlin.math.exp(-7.0))).toFloat()
+    }
     private val backPressedCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackProgressed(backEvent: androidx.activity.BackEventCompat) {
+            val panel = view?.findViewById<View>(R.id.slidingLayout) ?: return
+            if (!isMaximized || isAnimating) return
+            panel.animate().cancel()
+            panel.scaleX = 1f - .065f * backEvent.progress
+            panel.scaleY = panel.scaleX
+            panel.translationY = panel.height * .08f * backEvent.progress
+        }
+        override fun handleOnBackCancelled() {
+            view?.findViewById<View>(R.id.slidingLayout)?.animate()?.scaleX(1f)?.scaleY(1f)
+                ?.translationY(0f)?.setInterpolator(settleCurve)?.setDuration(175L)?.start()
+        }
         override fun handleOnBackPressed() {
             minimize()
         }
@@ -306,7 +324,18 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 }
             )
 
+            fun trackPosition(event: MotionEvent) {
+                val sample = MotionEvent.obtain(event.downTime, event.eventTime, event.action,
+                    slidingLayout.translationX, slidingLayout.translationY, event.metaState)
+                try { velocityTracker?.addMovement(sample) } finally { sample.recycle() }
+            }
+            var dragTime = 0L
+            var dragY = 0f
+            var speedY = 0f
             fun downAction(event: MotionEvent) {
+                dragTime = event.eventTime
+                dragY = event.rawY
+                speedY = 0f
                 moveAnimation?.cancel()
                 isTap = true
                 tapEventTime = event.eventTime
@@ -321,16 +350,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     if (velocityTracker == null) {
                         velocityTracker = VelocityTracker.obtain()
                     }
-                    velocityTracker?.addMovement(
-                        MotionEvent.obtain(
-                            event.downTime,
-                            event.eventTime,
-                            event.action,
-                            slidingLayout.translationX,
-                            slidingLayout.translationY,
-                            event.metaState
-                        )
-                    )
+                    trackPosition(event)
                     startTranslationX = slidingLayout.translationX
                     startTranslationY = slidingLayout.translationY
                 }
@@ -349,11 +369,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             }
                         }
                         val minimizeThreshold = slidingLayout.height / 5
-                        if (slidingLayout.translationY < minimizeThreshold) {
+                        val fling = if (event.eventTime - dragTime < 90L) speedY / resources.displayMetrics.density else 0f
+                        if (event.actionMasked == MotionEvent.ACTION_CANCEL || fling < -900f ||
+                            (slidingLayout.translationY < minimizeThreshold && (fling < 950f || slidingLayout.translationY < touchSlop * 3))) {
                             moveAnimation = slidingLayout.animate().apply {
                                 translationX(0f)
                                 translationY(0f)
-                                setDuration(250L)
+                                setInterpolator(settleCurve).setDuration(205L)
                                 setListener(
                                     object : AnimatorListenerAdapter() {
                                         override fun onAnimationEnd(animation: Animator) {
@@ -367,7 +389,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                 start()
                             }
                         } else {
-                            minimize()
+                            minimize(fling)
                         }
                     }
                 } else {
@@ -380,7 +402,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             isAnimating = true
                             slidingLayout.animate().apply {
                                 translationX(slidingLayout.translationX + (slidingLayout.width * slidingLayout.scaleX))
-                                setDuration(250L)
+                                setInterpolator(settleCurve).setDuration(205L)
                                 start()
                             }
                             close()
@@ -390,7 +412,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             isAnimating = true
                             slidingLayout.animate().apply {
                                 translationX(slidingLayout.translationX - (slidingLayout.width * slidingLayout.scaleX))
-                                setDuration(250L)
+                                setInterpolator(settleCurve).setDuration(205L)
                                 start()
                             }
                             close()
@@ -423,7 +445,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                         moveAnimation = slidingLayout.animate().apply {
                                             newX?.let { translationX(it) }
                                             newY?.let { translationY(it) }
-                                            setDuration(250L)
+                                            setInterpolator(settleCurve).setDuration(205L)
                                             start()
                                         }
                                     }
@@ -439,7 +461,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                     moveAnimation = slidingLayout.animate().apply {
                                         translationX(0f - scaledXDiff - ((insets?.left ?: 0) * slidingLayout.scaleX) + newX)
                                         translationY(0f - scaledYDiff - ((insets?.top ?: 0) * slidingLayout.scaleY) + newY)
-                                        setDuration(250L)
+                                        setInterpolator(settleCurve).setDuration(205L)
                                         start()
                                     }
                                 }
@@ -483,6 +505,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                     val pointerIndex = event.findPointerIndex(activePointerId)
                                     if (pointerIndex != -1) {
                                         val y = event.getY(pointerIndex)
+                                        val elapsed = event.eventTime - dragTime
+                                        if (elapsed > 0L) {
+                                            speedY = .45f * speedY + .55f * (event.rawY - dragY) * 1000f / elapsed
+                                            dragTime = event.eventTime
+                                            dragY = event.rawY
+                                        }
                                         val translationY = y - lastY
                                         if (slidingLayout.translationY + translationY < 0) {
                                             slidingLayout.translationY = 0f
@@ -516,16 +544,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                         }
                                         lastX = x - translationX
                                         lastY = y - translationY
-                                        velocityTracker?.addMovement(
-                                            MotionEvent.obtain(
-                                                event.downTime,
-                                                event.eventTime,
-                                                event.action,
-                                                slidingLayout.translationX,
-                                                slidingLayout.translationY,
-                                                event.metaState
-                                            )
-                                        )
+                                        trackPosition(event)
                                         if (isTap && ((startTranslationX - slidingLayout.translationX) !in touchSlopRange || (startTranslationY - slidingLayout.translationY) !in touchSlopRange)) {
                                             isTap = false
                                         }
@@ -570,11 +589,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     }
                     MotionEvent.ACTION_MOVE -> {
                         if (chatStatusBarSwipe) {
-                            chatLinearLayout.dispatchTouchEvent(
-                                MotionEvent.obtain(event).apply {
-                                    action = MotionEvent.ACTION_CANCEL
-                                }
-                            )
+                            val cancel = MotionEvent.obtain(event)
+                            cancel.action = MotionEvent.ACTION_CANCEL
+                            try { chatLinearLayout.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
                         } else {
                             chatLinearLayout.dispatchTouchEvent(event)
                         }
@@ -604,6 +621,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 progressBar.addListener(
                     object : TimeBar.OnScrubListener {
                         override fun onScrubStart(timeBar: TimeBar, position: Long) {
+                            binding.playerControls.progressBar.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            binding.playerControls.progressBar.animate().scaleY(1.22f).setDuration(100L).start()
                             binding.playerControls.position.text = DateUtils.formatElapsedTime(position / 1000)
                             binding.playerControls.root.removeCallbacks(controllerHideAction)
                         }
@@ -613,6 +632,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         }
 
                         override fun onScrubStop(timeBar: TimeBar, position: Long, canceled: Boolean) {
+                            binding.playerControls.progressBar.animate().scaleY(1f).setDuration(140L).start()
                             if (!canceled) {
                                 seek(position)
                             } else {
@@ -1653,6 +1673,21 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         )
     }
 
+    fun openTwitchVod() {
+        val id = playbackService?.videoId?.toLongOrNull() ?: return
+        val seconds = (getCurrentPosition() ?: 0L).coerceAtLeast(0L) / 1000L
+        val time = "${seconds / 3600}h${seconds / 60 % 60}m${seconds % 60}s"
+        val link = "https://www.twitch.tv/videos/$id?t=$time"
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, link.toUri()).setPackage("tv.twitch.android.app"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT,link)
+            },null))
+        }
+    }
+
     fun share() {
         when (playbackService?.type) {
             BasePlaybackService.STREAM -> {
@@ -1732,7 +1767,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
                     requireContext().prefs().getBoolean(C.PLAYER_PICTURE_IN_PICTURE, true)
                 ) {
-                    requireActivity().setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(true).build())
+                    requireActivity().setPictureInPictureParams(
+                        PictureInPictureParams.Builder().apply {
+                            setAutoEnterEnabled(true)
+                            setAspectRatio(if (shouldShowChatInPip()) Rational(9, 16) else Rational(16, 9))
+                        }.build()
+                    )
                 }
             } else {
                 controllerHideOnTouch = false
@@ -1755,7 +1795,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 if (show) {
                     controllerAnimation = binding.playerControls.root.animate().apply {
                         alpha(1f)
-                        setDuration(250L)
+                        setInterpolator(settleCurve).setDuration(150L)
                         setListener(
                             object : AnimatorListenerAdapter() {
                                 override fun onAnimationStart(animation: Animator) {
@@ -1797,10 +1837,15 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     private fun hideController(force: Boolean = false) {
+        if (controllerIsAnimating && !force && binding.playerControls.root.alpha > 0f) {
+            controllerAnimation?.setListener(null)?.cancel()
+            controllerIsAnimating = false
+            binding.playerControls.root.removeCallbacks(controllerHideAction)
+        }
         if (!controllerIsAnimating && binding.playerControls.root.isVisible) {
             controllerAnimation = binding.playerControls.root.animate().apply {
                 alpha(0f)
-                setDuration(250L)
+                setInterpolator(settleCurve).setDuration(150L)
                 setListener(
                     object : AnimatorListenerAdapter() {
                         override fun onAnimationStart(animation: Animator) {
@@ -1900,6 +1945,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     fun getIsPortrait() = isPortrait
 
+    fun applyChatMotion() = chatFragment?.applyChatMotion()
+
     fun reloadEmotes() = chatFragment?.reloadEmotes()
 
     fun isActive() = chatFragment?.isActive()
@@ -1915,6 +1962,11 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         return quality?.name != VideoQuality.AUDIO_ONLY_QUALITY &&  quality?.name != VideoQuality.CHAT_ONLY_QUALITY
     }
 
+    private fun shouldShowChatInPip(): Boolean {
+        val prefs = requireContext().prefs()
+        return prefs.getBoolean(C.PLAYER_PIP_CHAT, true) && !prefs.getBoolean(C.CHAT_DISABLE, false)
+    }
+
     protected fun setPipActions(playing: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
@@ -1922,6 +1974,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         ) {
             requireActivity().setPictureInPictureParams(
                 PictureInPictureParams.Builder().apply {
+                    setAspectRatio(if (shouldShowChatInPip()) Rational(9, 16) else Rational(16, 9))
                     setActions(listOf(
                         RemoteAction(
                             Icon.createWithResource(requireContext(), R.drawable.baseline_audiotrack_black_24),
@@ -1973,7 +2026,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             else -> false
         }
         if (isInPIPMode) {
-            if (isPortrait) {
+            if (shouldShowChatInPip()) {
+                binding.playerLayout.isPortrait = true
+                binding.chatLayout.isPortrait = true
+                binding.chatLayout.visibility = View.VISIBLE
+                chatFragment?.setPipMode(true)
+            } else if (isPortrait) {
                 binding.chatLayout.visibility = View.GONE
             } else {
                 hideChatLayout()
@@ -2026,7 +2084,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     slidingLayout.scaleX = 1f
                     slidingLayout.scaleY = 1f
                 }
-                if (isPortrait) {
+                if (shouldShowChatInPip()) {
+                    playerLayout.isPortrait = true
+                    chatLayout.isPortrait = true
+                    chatLayout.visibility = View.VISIBLE
+                    chatFragment?.setPipMode(true)
+                } else if (isPortrait) {
                     chatLayout.visibility = View.GONE
                 } else {
                     hideChatLayout()
@@ -2035,6 +2098,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 controllerAnimation?.cancel()
                 binding.playerControls.root.alpha = 0f
                 binding.playerControls.root.visibility = View.GONE
+                activeSpeedPopup?.dismiss()
+                activeQualityPopup?.dismiss()
                 // player dialog
                 (childFragmentManager.findFragmentByTag("closeOnPip") as? BottomSheetDialogFragment)?.dismiss()
                 // player chat message dialog
@@ -2043,6 +2108,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 (chatFragment?.childFragmentManager?.findFragmentByTag("imageDialog") as? BottomSheetDialogFragment)?.dismiss()
             } else {
                 useController = true
+                chatFragment?.setPipMode(false)
+                initLayout()
             }
         }
     }
@@ -2052,7 +2119,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         binding.playerControls.root.removeCallbacks(controllerHideAction)
     }
 
-    fun minimize() {
+    fun minimize() = minimize(0f)
+
+    private fun minimize(fling: Float) {
         with(binding) {
             isMaximized = false
             if (playbackService?.type == BasePlaybackService.STREAM && chatFragment?.emoteMenuIsVisible() == true) {
@@ -2081,7 +2150,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     translationY(0f - scaledYDiff - ((insets?.top ?: 0) * minimizedScaleY) + newY)
                     scaleX(minimizedScaleX)
                     scaleY(minimizedScaleY)
-                    setDuration(250L)
+                    setInterpolator(settleCurve)
+                    setDuration((240L - (fling / 24f).toLong()).coerceIn(155L, 240L))
                     setListener(
                         object : AnimatorListenerAdapter() {
                             override fun onAnimationStart(animation: Animator) {
@@ -2146,7 +2216,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 translationY(0f)
                 scaleX(1f)
                 scaleY(1f)
-                setDuration(250L)
+                setInterpolator(settleCurve).setDuration(205L)
                 setListener(
                     object : AnimatorListenerAdapter() {
                         override fun onAnimationStart(animation: Animator) {
@@ -2403,6 +2473,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     override fun onDestroyView() {
+        velocityTracker?.recycle()
+        velocityTracker = null
         activeSpeedPopup?.dismiss()
         activeSpeedPopup = null
         activeQualityPopup?.dismiss()

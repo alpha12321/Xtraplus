@@ -29,6 +29,11 @@ class PlayerGamesDialog : BottomSheetDialogFragment() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        dialog?.window?.softenBackdrop()
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val recycleView = GridRecyclerView(requireContext()).apply {
             id = R.id.recyclerView

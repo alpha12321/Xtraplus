@@ -76,6 +76,7 @@ import kotlin.random.Random
 import kotlin.uuid.Uuid
 
 class PlayerRepository(
+    private val appContext: Context,
     private val httpEngine: Lazy<HttpEngine?>,
     private val cronetEngine: Lazy<CronetEngine?>,
     private val cronetExecutor: Lazy<ExecutorService>,
@@ -2077,18 +2078,23 @@ class PlayerRepository(
         videoSwapDao.update(item)
     }
 
-    fun loadVideoPositions() = videoPositions.getAll()
+    fun loadVideoPositions() = kotlinx.coroutines.flow.combine(videoPositions.getAll(), WatchSync.changes) { rows, _ ->
+        WatchSync.positions(appContext) ?: rows
+    }
 
     suspend fun getVideoPosition(id: Long) = withContext(Dispatchers.IO) {
-        videoPositions.getById(id)
+        val task = WatchSync.refresh(appContext)
+        if (task != null) kotlinx.coroutines.withTimeoutOrNull(1200L) { task.join() }
+        val synced = WatchSync.positions(appContext)
+        if (synced == null) videoPositions.getById(id) else synced.find { it.id == id }
     }
 
     suspend fun saveVideoPosition(position: VideoPosition) = withContext(Dispatchers.IO) {
-        videoPositions.insert(position)
+        if (!WatchSync.save(appContext,position)) videoPositions.insert(position)
     }
 
     suspend fun deleteVideoPositions() = withContext(Dispatchers.IO) {
-        videoPositions.deleteAll()
+        if (!WatchSync.save(appContext,null)) videoPositions.deleteAll()
     }
 
     suspend fun getPlaybackStates() = withContext(Dispatchers.IO) {
