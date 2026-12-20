@@ -1259,7 +1259,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         slidingLayout.translationY = 0f - scaledYDiff - ((insets?.top ?: 0) * minimizedScaleY) + newY
                     }
                 }
-                aspectRatioFrameLayout.resizeMode = resizeMode
+                aspectRatioFrameLayout.resizeMode = if (isMaximized && isChatOpen) AspectRatioFrameLayout.RESIZE_MODE_FIT else resizeMode
                 playerLayout.isPortrait = false
                 chatLayout.isPortrait = false
                 with(playerControls) {
@@ -1301,6 +1301,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     fun setResizeMode() {
+        if (!isPortrait && isChatOpen) {
+            // Allow cropping beside chat, but never distort the video or overwrite full-screen preferences.
+            val frame = binding.aspectRatioFrameLayout
+            frame.resizeMode = if (frame.resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT)
+                AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            return
+        }
         resizeMode = (resizeMode + 1).let { if (it < 5) it else 0 }
         binding.aspectRatioFrameLayout.resizeMode = resizeMode
         requireContext().prefs().edit { putInt(C.ASPECT_RATIO_LANDSCAPE, resizeMode) }
@@ -1516,6 +1523,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     private fun hideChatLayout() {
         with(binding) {
+            aspectRatioFrameLayout.resizeMode = if (isPortrait) AspectRatioFrameLayout.RESIZE_MODE_FIT else resizeMode
+            aspectRatioFrameLayout.requestLayout()
             playerLayout.updateLayoutParams<FrameLayout.LayoutParams> {
                 width = ViewGroup.LayoutParams.MATCH_PARENT
                 height = ViewGroup.LayoutParams.MATCH_PARENT
@@ -1529,6 +1538,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     private fun showChatLayout() {
         with(binding) {
+            aspectRatioFrameLayout.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            aspectRatioFrameLayout.requestLayout()
             playerLayout.updateLayoutParams<FrameLayout.LayoutParams> {
                 width = ViewGroup.LayoutParams.MATCH_PARENT
                 height = ViewGroup.LayoutParams.MATCH_PARENT

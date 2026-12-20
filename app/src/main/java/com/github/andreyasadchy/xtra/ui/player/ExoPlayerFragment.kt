@@ -110,7 +110,7 @@ class ExoPlayerFragment : PlayerFragment() {
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
-                if (videoSize != VideoSize.UNKNOWN && playbackService?.player?.let { it.playbackState != Player.STATE_IDLE } == true) {
+                if (videoSize.width > 0 && videoSize.height > 0 && videoSize.pixelWidthHeightRatio > 0f) {
                     val aspectRatio = (videoSize.width * videoSize.pixelWidthHeightRatio) / videoSize.height
                     binding.aspectRatioFrameLayout.setAspectRatio(aspectRatio)
                 }
@@ -282,6 +282,7 @@ class ExoPlayerFragment : PlayerFragment() {
                     playbackService?.serviceListener = serviceListener
                     (playbackService?.secondaryPlayer ?: playbackService?.player)?.setVideoSurfaceView(binding.playerSurface)
                     (playbackService?.secondaryPlayer ?: playbackService?.player)?.addListener(listener)
+                    (playbackService?.secondaryPlayer ?: playbackService?.player)?.videoSize?.let { listener.onVideoSizeChanged(it) }
                     playerListener = listener
                     val endTime = playbackService?.setSleepTimer(-1)
                     if (endTime != null && endTime > 0L) {
