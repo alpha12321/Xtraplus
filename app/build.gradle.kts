@@ -27,8 +27,8 @@ android {
         applicationId = "com.github.andreyasadchy.xtraplus"
         minSdk = 24
         targetSdk = 37
-        versionCode = 138
-        versionName = "1.0.0"
+        versionCode = 139
+        versionName = "1.0.1"
     }
 
     buildTypes {

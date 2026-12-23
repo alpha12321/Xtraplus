@@ -92,6 +92,8 @@ class MediaPlayerService : BasePlaybackService() {
     private var stopServiceTimer: Timer? = null
 
     var seekPosition: Long? = null
+    /** True from the resume seek until it finishes, while the position still reads near 0. */
+    var resumeSeekPending = false
     var startPlayer = true
     private var customProxyList: List<CustomProxy>? = null
     private var streamProxyList: List<StreamProxy>? = null
@@ -307,6 +309,7 @@ class MediaPlayerService : BasePlaybackService() {
                     .build()
             )
             player.setOnPreparedListener { player ->
+                resumeSeekPending = (seekPosition ?: 0L) > 0L
                 seekPosition?.let {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         player?.seekTo(it, MediaPlayer.SEEK_CLOSEST)
@@ -325,6 +328,7 @@ class MediaPlayerService : BasePlaybackService() {
                 playerListener?.onPrepared(player)
             }
             player.setOnSeekCompleteListener { player ->
+                resumeSeekPending = false
                 updatePlaybackState()
                 updateNotification()
                 playerListener?.onSeekComplete(player)
@@ -348,6 +352,7 @@ class MediaPlayerService : BasePlaybackService() {
                 playerListener?.onError(player, width, height)
             }
             player.setOnErrorListener { player, what, extra ->
+                resumeSeekPending = false
                 updatePlaybackState(true)
                 updateNotification()
                 playerListener?.onError(player, what, extra)

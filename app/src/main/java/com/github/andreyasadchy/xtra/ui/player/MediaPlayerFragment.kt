@@ -42,11 +42,14 @@ class MediaPlayerFragment : PlayerFragment() {
                 binding.playerControls.progressBar.setDuration(duration)
                 binding.playerControls.duration.text = DateUtils.formatElapsedTime(duration / 1000)
                 updatePlayingState()
-                chatFragment?.startReplayChatLoad()
+                if (playbackService?.resumeSeekPending != true) {
+                    chatFragment?.startReplayChatLoad()
+                }
             }
 
             override fun onSeekComplete(player: MediaPlayer) {
                 updatePlayingState()
+                chatFragment?.startReplayChatLoad()
                 chatFragment?.updatePosition(player.currentPosition.toLong())
             }
 
@@ -288,7 +291,9 @@ class MediaPlayerFragment : PlayerFragment() {
 
     override fun getCurrentPosition(): Long? = playbackService?.player?.currentPosition?.toLong()
 
-    override fun isReplayReady() = runCatching { super.isReplayReady() || playbackService?.player?.isPlaying == true }.getOrDefault(false)
+    override fun isReplayReady() = runCatching {
+        playbackService?.resumeSeekPending != true && (super.isReplayReady() || playbackService?.player?.isPlaying == true)
+    }.getOrDefault(false)
 
     override fun getCurrentSpeed(): Float {
         return if (playbackService?.type == BasePlaybackService.STREAM) {

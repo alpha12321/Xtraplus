@@ -1,3 +1,1 @@
-- Xtra+ now has its own version numbers, starting at 1.0.0
-- Updates are checked right after you install a new version
-- Coming from 2.63.x: install this once by hand over your current version
+- VOD chat opens at your saved position when using MediaPlayer, instead of loading the start first

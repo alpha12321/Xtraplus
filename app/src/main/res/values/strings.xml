@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Xtra+</string>
-    <string name="app_version_label" translatable="false">v1.0.0</string>
+    <string name="app_version_label" translatable="false">v1.0.1</string>
     <string name="chat_auto_width">Auto · fits a 16:9 video where possible</string>
     <string name="update_versions">Installed %1$s → %2$s</string>
     <string name="custom_update_source">Custom update source</string>
@@ -9,7 +9,7 @@
     <string name="no_update_notes">No release notes supplied.</string>
     <string name="update_later">Later</string>
     <string name="update_preview">Preview update prompt</string>
-    <string name="update_sample">• Xtra+ has its own version numbers, starting at 1.0.0.\n• Updates are checked right after a new version is installed.</string>
+    <string name="update_sample">• VOD chat opens at your saved position with MediaPlayer.</string>
     <string name="notification_downloads_channel_id" translatable="false">xtra_downloads_channel</string>
     <string name="notification_live_channel_id" translatable="false">xtra_live_channel</string>
     <string name="notification_playback_channel_id" translatable="false">xtra_playback_channel</string>
