@@ -639,8 +639,14 @@ class MainActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val interval = (prefs.getString(C.UPDATE_CHECK_FREQUENCY, "1")?.toLongOrNull() ?: 1L)
             .coerceIn(1L, 3650L) * 86400000L
-        if (now - prefs.getLong("last_release_poll", 0L) < interval) return
-        prefs.edit { putLong("last_release_poll", now) }
+        val build = com.github.andreyasadchy.xtra.BuildConfig.VERSION_CODE
+        // A newly installed version checks right away instead of inheriting the old timer.
+        val sameBuild = prefs.getInt("last_release_poll_build", 0) == build
+        if (sameBuild && now - prefs.getLong("last_release_poll", 0L) < interval) return
+        prefs.edit {
+            putLong("last_release_poll", now)
+            putInt("last_release_poll_build", build)
+        }
         viewModel.checkUpdates(prefs.getString(C.NETWORK_LIBRARY, C.OKHTTP),
             prefs.getString(C.UPDATE_URL, null) ?: C.RELEASE_API,
             tokenPrefs().getLong(C.UPDATE_LAST_CHECKED, 0))

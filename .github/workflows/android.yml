@@ -48,4 +48,4 @@ jobs:
             echo "Release $tag already exists. Increase versionName and versionCode to publish a new build."
             exit 0
           fi
-          gh release create "$tag" "${apk[0]}" --target "$GITHUB_SHA" --title "Xtra+ $tag" --generate-notes --latest
+          gh release create "$tag" "${apk[0]}" --target "$GITHUB_SHA" --title "Xtra+ $tag" --notes-file RELEASE_NOTES.md --latest

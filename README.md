@@ -32,7 +32,11 @@ An unofficial Twitch app for Android with smoother chat, better VOD controls and
 1. Download the APK from [Releases](https://github.com/alpha12321/Xtraplus/releases/latest) and open it on your phone.
 2. Allow the install if Android asks.
 
-To update, install the new version over the old one. Your sign-in and progress stay. You can also add this repository to [Obtainium](https://github.com/ImranR98/Obtainium).
+To update, install the new version over the old one. Your sign-in and progress stay.
+
+**Coming from 2.63.x?** Version numbers restarted at 1.0.0, so the app won't offer this update by itself. Install it over your current version once, and updates work normally after that.
+
+You can also add this repository to [Obtainium](https://github.com/ImranR98/Obtainium).
 
 Only install APKs from this page. Releases are signed with a public debug key, so the signature alone doesn't prove who made an APK.
 

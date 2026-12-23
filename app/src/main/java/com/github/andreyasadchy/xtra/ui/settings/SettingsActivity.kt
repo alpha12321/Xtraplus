@@ -1476,7 +1476,7 @@ class SettingsActivity : AppCompatActivity() {
                 val size = java.io.File(requireContext().applicationInfo.sourceDir).length()
                 requireActivity().getAlertDialogBuilder()
                     .setTitle(R.string.update_preview)
-                    .setMessage(sample.message(requireContext(), size, "2.63.9"))
+                    .setMessage(sample.message(requireContext(), size, "2.63.10"))
                     .setPositiveButton(android.R.string.ok, null)
                     .show()
                 true
