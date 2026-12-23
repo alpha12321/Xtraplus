@@ -1,21 +1,51 @@
 # Xtra+
- 
-[Update checks and watch progress](CHANGES-2.63.3.md)
 
-An unofficial fork of [Xtra](https://github.com/crackededed/Xtra) for Android focused on smoother live chat and a cleaner Material 3 interface.
+An unofficial Twitch app for Android with smoother chat, better VOD controls and a cleaner look. It's a fork of [Xtra](https://github.com/crackededed/Xtra).
+
+**[Download the latest APK](https://github.com/alpha12321/Xtraplus/releases/latest)** · Android 7.0 or newer
 
 ## What's different from Xtra
-- **Chat scrolling:** Choose Adaptive (default), Classic or Twitch-style in **Player → ⋮ → Chat scrolling** or **Settings → Chat → Chat scrolling**. See [2.63.1](CHANGES-2.63.1.md). See [changes](CHANGES-2.63.0.md).
-- **Speed & quality controls:** Tap the speed button to cycle through your presets, or hold it and slide onto a tile. Set your own presets in **Settings → Player → Speed button presets**. The quality button opens a menu right below it.
-- **Refreshed UI:** Redesigned streamer profile header, rounded game posters with left-aligned tag pills, 3-dot menus on live stream cards, gradient-scrim video player controls, cleaner search history, and card-style Settings with icons.
-- **100% FOSS build:** Proprietary Google ML Kit dependencies removed for F-Droid / IzzyOnDroid compatibility and a smaller APK.
-- **Side-by-side install:** Uses its own package ID (`com.github.andreyasadchy.xtraplus`), so you can install it alongside official Xtra without overwriting your existing setup.
 
-## Download
-Grab the latest APK from [GitHub Releases](https://github.com/alpha12321/Xtraplus/releases/latest).
+### Player
+- **Speed tiles:** tap the speed button to cycle through your presets, or hold it and slide onto a tile. Choose your own presets in Settings → Player.
+- **Hold for 2x:** hold the video to speed up a VOD, then let go to return to normal.
+- **Scrub preview:** see the video as you drag the seek bar.
+- **Quality recovery:** your chosen quality comes back after a network drop.
 
-You can also track updates automatically using [Obtainium](https://github.com/ImranR98/Obtainium) by adding this repository URL.
+### VODs
+- **Continue VODs:** pick up where you left off from the Following tab, with progress and time remaining.
+- **Progress sync (optional):** share VOD positions between your own devices through a file you choose. It doesn't sync with Twitch's own watch history.
 
-## Credits & License
-Built on top of [Xtra](https://github.com/crackededed/Xtra) (originally by [AndreyAsadchy](https://github.com/AndreyAsadchy/Xtra)).  
-Licensed under the [GNU Affero General Public License v3.0](LICENSE).
+### Chat
+- **Three scrolling styles:** Adaptive, Classic and Twitch-style.
+- **Auto-reconnect:** live chat and VOD chat recover after a network change.
+- **Adjustable width:** drag the divider beside landscape chat.
+
+### App
+- **Refreshed design:** updated player, channel pages, menus and settings.
+- **Update checks:** the app tells you when a new version is out.
+- **Installs next to Xtra:** it has its own app ID, so it won't replace the original.
+- **No Google ML Kit:** on-device chat translation is removed, which keeps the APK smaller.
+
+## Install
+
+1. Download the APK from [Releases](https://github.com/alpha12321/Xtraplus/releases/latest) and open it on your phone.
+2. Allow the install if Android asks.
+
+To update, install the new version over the old one. Your sign-in and progress stay. You can also add this repository to [Obtainium](https://github.com/ImranR98/Obtainium).
+
+Only install APKs from this page. Releases are signed with a public debug key, so the signature alone doesn't prove who made an APK.
+
+## Build
+
+You need JDK 21 and Android SDK 37.
+
+```bash
+./gradlew assembleRelease
+```
+
+The APK is saved in `app/build/outputs/apk/release/`.
+
+## Credits and license
+
+Built on [Xtra](https://github.com/crackededed/Xtra), originally by [AndreyAsadchy](https://github.com/AndreyAsadchy/Xtra). Licensed under the [GNU AGPL v3.0](LICENSE). Not affiliated with Twitch.
