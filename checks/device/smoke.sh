@@ -24,19 +24,24 @@ read l t r b <<< "$T"; TX=$(((l+r)/2)); TY=$(((t+b)/2)); [ -z "$T" ] && TX=$((W/
 for x in 30 70 90 10; do adb shell input tap $((W*x/100)) $((H*95/100)); sleep 1; done; alive tabs
 adb shell am force-stop $P; home; sleep 12; adb logcat -c
 adb shell input tap $TX $TY; opened && say "player opened" || say "player did NOT open"; sleep 6; has; alive open
-PX=$((W/2)); PY=$((H*15/100))
-adb shell input swipe $PX $PY $PX $((PY+H*30/100)) 90; sleep 2; step "fling down"; has
-# Mini player: half size, bottom right.
-MX=$((W*72/100)); MY=$((H*82/100))
-adb shell input tap $MX $MY; sleep 2; step "tap mini to open"; has
-adb shell input swipe 1 $((H/2)) $((W*60/100)) $((H/2)) 700; sleep 2; step "back gesture"; has
-adb shell input swipe $MX $MY $((MX-W/4)) $MY 600; sleep 2; step "drag and let go"
-adb shell input tap $MX $MY; sleep 2; step "open again"
-adb shell input swipe $PX $PY $PX $((PY+H*30/100)) 90; adb shell input swipe $MX $MY $((MX-60)) $MY 300; sleep 2; step "fling then catch"
-adb shell input tap $MX $MY; sleep 2; adb logcat -c
-adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; say "--- landscape"; has
-adb shell input keyevent BACK; sleep 3; step "landscape to mini"; adb shell settings put system user_rotation 0; sleep 4; say "--- portrait again"; has; alive rotate
-adb shell input swipe $((MX-100)) $MY $((W-10)) $MY 60; sleep 2; step "throw away"; say "left in window:"; has; alive dismissed
+PX=$((W/2)); PY=$((H*15/100)); MX=$((W*72/100)); MY=$((H*82/100))
+# Current state, so each step starts from the right place.
+mini(){ adb shell dumpsys activity top | grep -E 'app:id/chatLayout' | grep -qE '\{[0-9a-f]+ G'; }
+full(){ mini && { adb shell input tap $MX $MY; sleep 2; }; adb logcat -c; }
+small(){ mini || { adb shell input swipe $PX $PY $PX $((PY+H*30/100)) 90; sleep 2; }; adb logcat -c; }
+state(){ mini && say "now: mini" || say "now: full"; }
+full; adb shell input swipe $PX $PY $PX $((PY+H*30/100)) 90; sleep 2; step "fling down"; state
+small; adb shell input tap $MX $MY; sleep 2; step "tap mini to open"; state
+full; adb shell input swipe 1 $((H/2)) $((W*60/100)) $((H/2)) 700; sleep 2; step "back gesture"; state
+full; adb shell "input swipe 1 $((H/2)) $((W*12/100)) $((H/2)) 500"; sleep 2; step "short back gesture"; state
+full; adb shell input swipe $PX $PY $PX $((PY+120)) 700; sleep 2; step "small drag springs back"; state
+small; adb shell input swipe $MX $MY $((MX-W/4)) $MY 900; sleep 2; step "drag mini and let go"; state
+full; adb shell "input swipe $PX $PY $PX $((PY+H*30/100)) 80; input tap $MX $MY"; sleep 2; step "fling, then tap in mid-air"; state
+full; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; say "--- landscape"; has
+adb shell input keyevent BACK; sleep 3; step "landscape to mini"; state
+adb shell settings put system user_rotation 0; sleep 4; say "--- portrait again"; has; state; alive rotate
+adb logcat -c; adb shell input tap $MX $MY; sleep 2; step "open after rotation"; state
+small; adb shell input swipe $((MX-150)) $MY $((W-20)) $MY 60; sleep 2; step "throw away"; say "player still open:"; frags; alive dismissed
 for i in 1 2 3; do adb shell input tap $TX $TY; sleep 6; adb shell input keyevent HOME; sleep 3; home; sleep 4; adb shell input keyevent BACK; sleep 2; done; alive return
 adb logcat -d | grep -E 'ANR in|InputDispatcher.*(drop|not responding|untrusted)|Untrusted' | cut -c1-200 | sort -u | head -8 >> $S
 adb logcat -d -b crash > crash.txt

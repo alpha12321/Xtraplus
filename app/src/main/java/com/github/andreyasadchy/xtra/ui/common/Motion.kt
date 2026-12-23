@@ -66,7 +66,7 @@ class PanelMotion(private val view: View) {
     }
 
     private fun log(event: String) {
-        android.util.Log.d("XtraMotion", "$event x=${view.translationX.toInt()} y=${view.translationY.toInt()} scale=${"%.3f".format(java.util.Locale.ROOT, view.scaleX)} size=${view.width}x${view.height}")
+        android.util.Log.println(android.util.Log.DEBUG, "XtraMotion", "$event x=${view.translationX.toInt()} y=${view.translationY.toInt()} scale=${"%.3f".format(java.util.Locale.ROOT, view.scaleX)} size=${view.width}x${view.height}")
     }
 
     private fun launch(axis: Axis, velocity: Float?) {
