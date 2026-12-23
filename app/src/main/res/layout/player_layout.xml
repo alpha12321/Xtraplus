@@ -35,10 +35,11 @@
         android:background="@drawable/bg_player_play_circle"
         android:padding="8dp"
         android:scaleType="centerInside"
-        android:src="@drawable/baseline_play_arrow_black_48"
+        android:src="@drawable/ic_morph_play"
         app:tint="@android:color/white" />
 
     <Button
+        android:stateListAnimator="@animator/soft_press"
         android:id="@+id/rewind"
         android:layout_width="52dp"
         android:layout_height="52dp"
@@ -60,6 +61,7 @@
         tools:text="10" />
 
     <Button
+        android:stateListAnimator="@animator/soft_press"
         android:id="@+id/fastForward"
         android:layout_width="52dp"
         android:layout_height="52dp"

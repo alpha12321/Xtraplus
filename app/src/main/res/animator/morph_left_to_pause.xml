@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:propertyName="pathData" android:valueType="pathType"
+    android:valueFrom="M8,5 L8,19 L13.7,15.373 L13.7,8.627 Z"
+    android:valueTo="M6,5 L6,19 L10,19 L10,5 Z"
+    android:duration="220" android:interpolator="@interpolator/glide_in" />

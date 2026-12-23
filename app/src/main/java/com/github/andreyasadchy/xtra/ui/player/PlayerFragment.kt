@@ -66,6 +66,7 @@ import com.github.andreyasadchy.xtra.ui.channel.ChannelPagerFragmentDirections
 import com.github.andreyasadchy.xtra.ui.chat.ChatFragment
 import com.github.andreyasadchy.xtra.ui.common.BaseNetworkFragment
 import com.github.andreyasadchy.xtra.ui.common.IntegrityDialog
+import com.github.andreyasadchy.xtra.ui.common.PanelMotion
 import com.github.andreyasadchy.xtra.ui.common.RadioButtonDialogFragment
 import com.github.andreyasadchy.xtra.ui.download.DownloadDialog
 import com.github.andreyasadchy.xtra.ui.game.GameMediaFragmentDirections
@@ -86,6 +87,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
@@ -122,7 +124,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     private var statusBarSwipe = false
     private var chatStatusBarSwipe = false
     private var isAnimating = false
-    private var moveAnimation: ViewPropertyAnimator? = null
+    private var isClosing = false
+    private var panel: PanelMotion? = null
+    private var backTarget: MiniPlace? = null
+
+    private class MiniPlace(val x: Float, val y: Float, val scaleX: Float, val scaleY: Float)
+
     protected var useController = true
     protected var controllerAutoHide = true
     private var controllerHideOnTouch = true
@@ -138,23 +145,58 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         ((1.0 - (1.0 + a) * kotlin.math.exp(-a)) / (1.0 - 8.0 * kotlin.math.exp(-7.0))).toFloat()
     }
     private val backPressedCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackStarted(backEvent: androidx.activity.BackEventCompat) {
+            backTarget = if (view != null && isMaximized && !isAnimating) miniPlace() else null
+        }
+
+        // Preview the start of the real path to the mini player, so letting go simply continues it.
         override fun handleOnBackProgressed(backEvent: androidx.activity.BackEventCompat) {
-            val panel = view?.findViewById<View>(R.id.slidingLayout) ?: return
+            val target = backTarget ?: return
+            val sliding = _binding?.slidingLayout ?: return
             if (!isMaximized || isAnimating) return
-            panel.animate().cancel()
-            panel.scaleX = 1f - .065f * backEvent.progress
-            panel.scaleY = panel.scaleX
-            panel.translationY = panel.height * .08f * backEvent.progress
-            panel.translationX = panel.width * .028f * backEvent.progress *
-                (if (backEvent.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT) 1 else -1)
+            panel?.cancel()
+            val amount = (1f - (1f - backEvent.progress) * (1f - backEvent.progress)) * .24f
+            sliding.scaleX = 1f - (1f - target.scaleX) * amount
+            sliding.scaleY = 1f - (1f - target.scaleY) * amount
+            sliding.translationX = target.x * amount
+            sliding.translationY = target.y * amount
+            if (backgroundVisible && amount > .01f) disableBackground()
         }
         override fun handleOnBackCancelled() {
-            view?.findViewById<View>(R.id.slidingLayout)?.animate()?.scaleX(1f)?.scaleY(1f)
-                ?.translationY(0f)?.translationX(0f)?.setInterpolator(settleCurve)?.setDuration(175L)?.start()
+            if (backTarget == null) return
+            backTarget = null
+            settleToTop()
         }
         override fun handleOnBackPressed() {
+            backTarget = null
             minimize()
         }
+    }
+
+    private fun settleToTop(velocity: Float? = null) {
+        panel?.animateTo(0f, 0f, 1f, 1f, velocityY = velocity) {
+            if (view != null && isMaximized) enableBackground()
+        }
+    }
+
+    /** Resting place of the mini player for the current window. */
+    private fun miniPlace(): MiniPlace = with(binding) {
+        val (minimizedScaleX, minimizedScaleY) = getScaleValues()
+        val windowInsets = ViewCompat.getRootWindowInsets(requireView())
+        val insets = windowInsets?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val keyboardInsets = windowInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom?.let { if (it > 0) it - (insets?.bottom ?: 0) else it } ?: 0
+        val scaledXDiff = (slidingLayout.width * (1f - minimizedScaleX)) / 2
+        val scaledYDiff = (slidingLayout.height * (1f - minimizedScaleY)) / 2
+        val navBarHeight = requireView().rootView.findViewById<LinearLayout>(R.id.navBarContainer)?.height?.takeIf { it > 0 }?.let { it - keyboardInsets } ?: (insets?.bottom ?: 0)
+        val playerWidth = if (isPortrait) {
+            playerLayout.width
+        } else {
+            slidingLayout.width - getHorizontalInsets(windowInsets)
+        }
+        val newX = slidingLayout.width - (insets?.right ?: 0) - (playerWidth * minimizedScaleX) - (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20F, resources.displayMetrics) * minimizedScaleX)
+        val newY = slidingLayout.height - navBarHeight - (playerLayout.height * minimizedScaleY) - (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 30F, resources.displayMetrics) * minimizedScaleY)
+        MiniPlace(0f - scaledXDiff - ((insets?.left ?: 0) * minimizedScaleX) + newX,
+            0f - scaledYDiff - ((insets?.top ?: 0) * minimizedScaleY) + newY, minimizedScaleX, minimizedScaleY)
     }
 
     open fun getCurrentPosition(): Long? = null
@@ -245,6 +287,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     @SuppressLint("ClickableViewAccessibility")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        isAnimating = false
+        isClosing = false
+        panel = PanelMotion(binding.slidingLayout)
         with(binding) {
             viewLifecycleOwner.lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -392,7 +437,11 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 dragTime = event.eventTime
                 dragY = event.rawY
                 speedY = 0f
-                moveAnimation?.cancel()
+                if (isMaximized && (slidingLayout.scaleX != 1f || slidingLayout.scaleY != 1f)) {
+                    if (panel?.isRunning == true) panel?.finish()
+                } else {
+                    panel?.cancel()
+                }
                 isTap = true
                 tapEventTime = event.eventTime
                 if (isMaximized) {
@@ -428,49 +477,31 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         val fling = if (event.eventTime - dragTime < 90L) speedY / resources.displayMetrics.density else 0f
                         if (event.actionMasked == MotionEvent.ACTION_CANCEL || fling < -900f ||
                             (slidingLayout.translationY < minimizeThreshold && (fling < 950f || slidingLayout.translationY < touchSlop * 3))) {
-                            moveAnimation = slidingLayout.animate().apply {
-                                translationX(0f)
-                                translationY(0f)
-                                setInterpolator(settleCurve).setDuration(185L)
-                                setListener(
-                                    object : AnimatorListenerAdapter() {
-                                        override fun onAnimationEnd(animation: Animator) {
-                                            setListener(null)
-                                            if (this@PlayerFragment.view != null && slidingLayout.translationY < touchSlop) {
-                                                enableBackground()
-                                            }
-                                        }
-                                    }
-                                )
-                                start()
-                            }
+                            settleToTop(speedY.takeIf { fling != 0f })
                         } else {
-                            minimize(fling)
+                            minimize(speedY.takeIf { fling != 0f })
                         }
                     }
                 } else {
                     velocityTracker?.computeCurrentVelocity(1000)
                     val xVelocity = velocityTracker?.xVelocity ?: 0f
+                    val yVelocity = velocityTracker?.yVelocity ?: 0f
                     velocityTracker?.recycle()
                     velocityTracker = null
                     when {
                         xVelocity > 1500 -> {
                             isAnimating = true
-                            slidingLayout.animate().apply {
-                                translationX(slidingLayout.translationX + (slidingLayout.width * slidingLayout.scaleX))
-                                setInterpolator(settleCurve).setDuration(185L)
-                                start()
-                            }
+                            isClosing = true
+                            panel?.animateTo(slidingLayout.translationX + slidingLayout.width, slidingLayout.translationY,
+                                slidingLayout.scaleX, slidingLayout.scaleY, velocityX = xVelocity)
                             close()
                             (activity as? MainActivity)?.closePlayer()
                         }
                         xVelocity < -1500 -> {
                             isAnimating = true
-                            slidingLayout.animate().apply {
-                                translationX(slidingLayout.translationX - (slidingLayout.width * slidingLayout.scaleX))
-                                setInterpolator(settleCurve).setDuration(185L)
-                                start()
-                            }
+                            isClosing = true
+                            panel?.animateTo(slidingLayout.translationX - slidingLayout.width, slidingLayout.translationY,
+                                slidingLayout.scaleX, slidingLayout.scaleY, velocityX = xVelocity)
                             close()
                             (activity as? MainActivity)?.closePlayer()
                         }
@@ -478,48 +509,23 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             if (isTap && (event.eventTime - tapEventTime) < longPressTimeout) {
                                 maximize()
                             } else {
+                                val place = miniPlace()
                                 if (moveFreely) {
                                     val windowInsets = ViewCompat.getRootWindowInsets(requireView())
                                     val insets = windowInsets?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                                    val scaledXDiff = (slidingLayout.width * (1f - slidingLayout.scaleX)) / 2
-                                    val scaledYDiff = (slidingLayout.height * (1f - slidingLayout.scaleY)) / 2
-                                    val minX = 0f - scaledXDiff - ((insets?.left ?: 0) * slidingLayout.scaleX) + (insets?.left ?: 0)
-                                    val minY = 0f - scaledYDiff - ((insets?.top ?: 0) * slidingLayout.scaleY) + (insets?.top ?: 0)
-                                    val maxX = 0f - scaledXDiff - ((insets?.left ?: 0) * slidingLayout.scaleX) + slidingLayout.width - (playerLayout.width * slidingLayout.scaleX) - (insets?.right ?: 0)
-                                    val maxY = 0f - scaledYDiff - ((insets?.top ?: 0) * slidingLayout.scaleY) + slidingLayout.height - (playerLayout.height * slidingLayout.scaleY) - (insets?.bottom ?: 0)
-                                    val newX = when {
-                                        slidingLayout.translationX < minX -> minX
-                                        slidingLayout.translationX > maxX -> maxX
-                                        else -> null
-                                    }
-                                    val newY = when {
-                                        slidingLayout.translationY < minY -> minY
-                                        slidingLayout.translationY > maxY -> maxY
-                                        else -> null
-                                    }
-                                    if (newX != null || newY != null) {
-                                        moveAnimation = slidingLayout.animate().apply {
-                                            newX?.let { translationX(it) }
-                                            newY?.let { translationY(it) }
-                                            setInterpolator(settleCurve).setDuration(185L)
-                                            start()
-                                        }
-                                    }
+                                    val scaledXDiff = (slidingLayout.width * (1f - place.scaleX)) / 2
+                                    val scaledYDiff = (slidingLayout.height * (1f - place.scaleY)) / 2
+                                    val minX = 0f - scaledXDiff - ((insets?.left ?: 0) * place.scaleX) + (insets?.left ?: 0)
+                                    val minY = 0f - scaledYDiff - ((insets?.top ?: 0) * place.scaleY) + (insets?.top ?: 0)
+                                    val maxX = 0f - scaledXDiff - ((insets?.left ?: 0) * place.scaleX) + slidingLayout.width - (playerLayout.width * place.scaleX) - (insets?.right ?: 0)
+                                    val maxY = 0f - scaledYDiff - ((insets?.top ?: 0) * place.scaleY) + slidingLayout.height - (playerLayout.height * place.scaleY) - (insets?.bottom ?: 0)
+                                    // Carry a throw a little further, but keep the player on screen.
+                                    panel?.animateTo(
+                                        min(max(slidingLayout.translationX + xVelocity * .08f, minX), max(minX, maxX)),
+                                        min(max(slidingLayout.translationY + yVelocity * .08f, minY), max(minY, maxY)),
+                                        place.scaleX, place.scaleY, xVelocity, yVelocity)
                                 } else {
-                                    val windowInsets = ViewCompat.getRootWindowInsets(requireView())
-                                    val insets = windowInsets?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                                    val keyboardInsets = windowInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom?.let { if (it > 0) it - (insets?.bottom ?: 0) else it } ?: 0
-                                    val scaledXDiff = (slidingLayout.width * (1f - slidingLayout.scaleX)) / 2
-                                    val scaledYDiff = (slidingLayout.height * (1f - slidingLayout.scaleY)) / 2
-                                    val navBarHeight = requireView().rootView.findViewById<LinearLayout>(R.id.navBarContainer)?.height?.takeIf { it > 0 }?.let { it - keyboardInsets } ?: (insets?.bottom ?: 0)
-                                    val newX = slidingLayout.width - (insets?.right ?: 0) - (playerLayout.width * slidingLayout.scaleX) - (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20F, resources.displayMetrics) * slidingLayout.scaleX)
-                                    val newY = slidingLayout.height - navBarHeight - (playerLayout.height * slidingLayout.scaleY) - (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 30F, resources.displayMetrics) * slidingLayout.scaleY)
-                                    moveAnimation = slidingLayout.animate().apply {
-                                        translationX(0f - scaledXDiff - ((insets?.left ?: 0) * slidingLayout.scaleX) + newX)
-                                        translationY(0f - scaledYDiff - ((insets?.top ?: 0) * slidingLayout.scaleY) + newY)
-                                        setInterpolator(settleCurve).setDuration(185L)
-                                        start()
-                                    }
+                                    panel?.animateTo(place.x, place.y, place.scaleX, place.scaleY, velocityX = xVelocity)
                                 }
                             }
                         }
@@ -550,6 +556,11 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     if (event.actionMasked == MotionEvent.ACTION_UP && playerControls.root.isVisible)
                         showController(force = true)
                     return@setOnTouchListener true
+                }
+                // The shrinking player can be caught in mid-air.
+                if (event.actionMasked == MotionEvent.ACTION_DOWN && isAnimating && !isClosing && !isMaximized && panel?.isRunning == true) {
+                    panel?.cancel()
+                    isAnimating = false
                 }
                 if (!isAnimating) {
                     when (event.actionMasked) {
@@ -1981,6 +1992,20 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    /** Top and bottom controls slide with the fade. */
+    private fun placeControls() {
+        val controls = _binding?.playerControls ?: return
+        val offset = (1f - controls.root.alpha) * 14f * resources.displayMetrics.density
+        controls.topLeftLayout.translationY = -offset
+        controls.topRightLayout.translationY = -offset
+        controls.bottomLeftLayout.translationY = offset
+        controls.bottomRightLayout.translationY = offset
+        controls.streamInfoLayout.translationY = offset
+        controls.bottomLayout.translationY = offset
+        controls.position.translationY = offset
+        controls.duration.translationY = offset
+    }
+
     protected fun showController(show: Boolean = true, force: Boolean = false) {
         if (!controllerIsAnimating) {
             if (!binding.playerControls.root.isVisible) {
@@ -1988,7 +2013,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 if (show) {
                     controllerAnimation = binding.playerControls.root.animate().apply {
                         alpha(1f)
-                        setInterpolator(settleCurve).setDuration(150L)
+                        setInterpolator(settleCurve).setDuration(220L)
+                        setUpdateListener { placeControls() }
                         setListener(
                             object : AnimatorListenerAdapter() {
                                 override fun onAnimationStart(animation: Animator) {
@@ -2021,6 +2047,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 controllerAnimation?.cancel()
                 binding.playerControls.root.removeCallbacks(controllerHideAction)
                 binding.playerControls.root.alpha = 1f
+                placeControls()
                 binding.playerControls.root.visibility = View.VISIBLE
                 if (controllerAutoHide && controllerHideOnTouch && !binding.playerControls.progressBar.isPressed) {
                     binding.playerControls.root.postDelayed(controllerHideAction, 3000)
@@ -2038,7 +2065,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         if (!controllerIsAnimating && binding.playerControls.root.isVisible) {
             controllerAnimation = binding.playerControls.root.animate().apply {
                 alpha(0f)
-                setInterpolator(settleCurve).setDuration(150L)
+                setInterpolator(settleCurve).setDuration(170L)
+                setUpdateListener { placeControls() }
                 setListener(
                     object : AnimatorListenerAdapter() {
                         override fun onAnimationStart(animation: Animator) {
@@ -2260,6 +2288,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (panel?.isRunning == true && !isClosing) panel?.finish()
         with(binding) {
             isPortrait = newConfig.orientation == Configuration.ORIENTATION_PORTRAIT
             if (isMaximized) {
@@ -2284,6 +2313,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
         with(binding) {
             if (isInPictureInPictureMode) {
+                if (panel?.isRunning == true) panel?.finish()
                 if (!isMaximized) {
                     isMaximized = true
                     requireActivity().onBackPressedDispatcher.addCallback(this@PlayerFragment, backPressedCallback)
@@ -2339,9 +2369,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         binding.playerControls.root.removeCallbacks(controllerHideAction)
     }
 
-    fun minimize() = minimize(0f)
+    fun minimize() = minimize(null)
 
-    private fun minimize(fling: Float) {
+    private fun minimize(velocity: Float?) {
         gestures?.cancel()
         with(binding) {
             isMaximized = false
@@ -2352,44 +2382,14 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             useController = false
             hideController(true)
             fun animate() {
-                val (minimizedScaleX, minimizedScaleY) = getScaleValues()
-                val windowInsets = ViewCompat.getRootWindowInsets(requireView())
-                val insets = windowInsets?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                val keyboardInsets = windowInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom?.let { if (it > 0) it - (insets?.bottom ?: 0) else it } ?: 0
-                val scaledXDiff = (slidingLayout.width * (1f - minimizedScaleX)) / 2
-                val scaledYDiff = (slidingLayout.height * (1f - minimizedScaleY)) / 2
-                val navBarHeight = requireView().rootView.findViewById<LinearLayout>(R.id.navBarContainer)?.height?.takeIf { it > 0 }?.let { it - keyboardInsets } ?: (insets?.bottom ?: 0)
-                val playerWidth = if (isPortrait) {
-                    playerLayout.width
-                } else {
-                    slidingLayout.width - getHorizontalInsets(windowInsets)
-                }
-                val newX = slidingLayout.width - (insets?.right ?: 0) - (playerWidth * minimizedScaleX) - (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20F, resources.displayMetrics) * minimizedScaleX)
-                val newY = slidingLayout.height - navBarHeight - (playerLayout.height * minimizedScaleY) - (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 30F, resources.displayMetrics) * minimizedScaleY)
-                slidingLayout.animate().apply {
-                    translationX(0f - scaledXDiff - ((insets?.left ?: 0) * minimizedScaleX) + newX)
-                    translationY(0f - scaledYDiff - ((insets?.top ?: 0) * minimizedScaleY) + newY)
-                    scaleX(minimizedScaleX)
-                    scaleY(minimizedScaleY)
-                    setInterpolator(settleCurve)
-                    setDuration((210L - (fling / 26f).toLong()).coerceIn(140L, 210L))
-                    setListener(
-                        object : AnimatorListenerAdapter() {
-                            override fun onAnimationStart(animation: Animator) {
-                                isAnimating = true
-                                if (view != null) {
-                                    disableBackground()
-                                }
-                            }
-
-                            override fun onAnimationEnd(animation: Animator) {
-                                isAnimating = false
-                                setListener(null)
-                                activePointerId = -1
-                            }
-                        }
-                    )
-                    start()
+                // Maximized or closed again before this layout pass.
+                if (view == null || isMaximized || isClosing) return
+                val place = miniPlace()
+                isAnimating = true
+                disableBackground()
+                panel?.animateTo(place.x, place.y, place.scaleX, place.scaleY, velocityY = velocity) {
+                    isAnimating = false
+                    activePointerId = -1
                 }
             }
             if (isPortrait) {
@@ -2432,29 +2432,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     showChatLayout()
                 }
             }
-            slidingLayout.animate().apply {
-                translationX(0f)
-                translationY(0f)
-                scaleX(1f)
-                scaleY(1f)
-                setInterpolator(settleCurve).setDuration(185L)
-                setListener(
-                    object : AnimatorListenerAdapter() {
-                        override fun onAnimationStart(animation: Animator) {
-                            isAnimating = true
-                        }
-
-                        override fun onAnimationEnd(animation: Animator) {
-                            isAnimating = false
-                            setListener(null)
-                            if (view != null) {
-                                enableBackground()
-                            }
-                            activePointerId = -1
-                        }
-                    }
-                )
-                start()
+            isAnimating = true
+            panel?.animateTo(0f, 0f, 1f, 1f) {
+                isAnimating = false
+                if (view != null) {
+                    enableBackground()
+                }
+                activePointerId = -1
             }
         }
     }
@@ -2694,6 +2678,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     override fun onDestroyView() {
+        panel?.cancel()
+        panel = null
         scrubPreview?.close()
         scrubPreview = null
         gestures?.cancel()

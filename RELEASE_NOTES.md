@@ -1,1 +1,5 @@
-- VOD chat opens at your saved position when using MediaPlayer, instead of loading the start first
+- New spring animations across the app
+- Mini player follows your swipe speed and can be caught mid-move
+- Swiping back moves the player smoothly into the mini player
+- Thumbnails grow into the player when you open a stream or VOD
+- New page, tab, loading and button animations

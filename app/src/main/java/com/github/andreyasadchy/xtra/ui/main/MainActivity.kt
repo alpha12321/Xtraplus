@@ -74,6 +74,7 @@ import com.github.andreyasadchy.xtra.model.ui.OfflineVideo
 import com.github.andreyasadchy.xtra.model.ui.Stream
 import com.github.andreyasadchy.xtra.model.ui.Video
 import com.github.andreyasadchy.xtra.ui.channel.ChannelPagerFragmentDirections
+import com.github.andreyasadchy.xtra.ui.common.springPop
 import com.github.andreyasadchy.xtra.ui.common.IntegrityDialog
 import com.github.andreyasadchy.xtra.ui.common.Scrollable
 import com.github.andreyasadchy.xtra.ui.download.StreamDownloadService
@@ -940,34 +941,57 @@ class MainActivity : AppCompatActivity() {
 
     // Use a temporary image above the SurfaceView while the player is being laid out.
     private fun expandPreview(source: android.widget.ImageView) {
+        if (!com.github.andreyasadchy.xtra.ui.common.motionEnabled(this)) return
         val image = source.drawable?.constantState?.newDrawable(resources) ?: return
         val host = binding.playerContainer
-        val bounds = android.graphics.Rect(0, 0, source.width, source.height)
         val origin = IntArray(2)
         val base = IntArray(2)
         source.getLocationInWindow(origin)
         host.getLocationInWindow(base)
-        bounds.offset(origin[0] - base[0], origin[1] - base[1])
+        val left = origin[0] - base[0]
+        val top = origin[1] - base[1]
+        val width = source.width
+        val height = source.height
+        var radius = 12f * resources.displayMetrics.density
         val overlay = android.widget.ImageView(this).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
             setImageDrawable(image)
-            layout(bounds.left, bounds.top, bounds.right, bounds.bottom)
+            layout(left, top, left + width, top + height)
             pivotX = 0f
             pivotY = 0f
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: android.view.View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, radius)
+                }
+            }
         }
         host.doOnPreDraw {
             val target = host.findViewById<android.view.View>(R.id.playerLayout)
-            if (target == null || target.width == 0 || target.height == 0 || !host.isAttachedToWindow) {
-                host.overlay.remove(overlay)
-            } else {
+            if (target != null && target.width > 0 && target.height > 0 && host.isAttachedToWindow) {
                 host.overlay.add(overlay)
                 target.getLocationInWindow(origin)
-                val scale = minOf(target.width.toFloat() / bounds.width(), target.height.toFloat() / bounds.height())
-                overlay.animate().translationX(origin[0] - base[0] - bounds.left + (target.width - bounds.width() * scale) / 2)
-                    .translationY(origin[1] - base[1] - bounds.top + (target.height - bounds.height() * scale) / 2)
-                    .scaleX(scale).scaleY(scale).alpha(0f).setDuration(230L)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator())
-                    .withEndAction { host.overlay.remove(overlay) }.start()
+                val scale = minOf(target.width.toFloat() / width, target.height.toFloat() / height)
+                val endX = origin[0] - base[0] - left + (target.width - width * scale) / 2
+                val endY = origin[1] - base[1] - top + (target.height - height * scale) / 2
+                val corner = radius
+                // The rest of the player fades in underneath while the picture travels.
+                host.getChildAt(host.childCount - 1)?.let { content ->
+                    content.alpha = 0f
+                    content.animate().alpha(1f).setDuration(160L).start()
+                }
+                com.github.andreyasadchy.xtra.ui.common.springProgress({ amount ->
+                    val now = 1f + (scale - 1f) * amount
+                    overlay.translationX = endX * amount
+                    overlay.translationY = endY * amount
+                    overlay.scaleX = now
+                    overlay.scaleY = now
+                    radius = corner * (1f - amount).coerceIn(0f, 1f) / now.coerceAtLeast(.1f)
+                    overlay.invalidateOutline()
+                }, {
+                    overlay.animate().alpha(0f).setDuration(120L)
+                        .withEndAction { host.overlay.remove(overlay) }.start()
+                })
             }
         }
     }
@@ -1261,11 +1285,9 @@ class MainActivity : AppCompatActivity() {
             setupWithNavController(navController)
             setOnItemSelectedListener {
                 performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                findViewById<android.view.View>(it.itemId)?.let { tab ->
-                    tab.scaleX = .91f
-                    tab.scaleY = .91f
-                    tab.animate().scaleX(1f).scaleY(1f).setDuration(175L).start()
-                }
+                findViewById<android.view.View>(it.itemId)
+                    ?.findViewById<android.view.View>(com.google.android.material.R.id.navigation_bar_item_icon_view)
+                    ?.springPop()
                 NavigationUI.onNavDestinationSelected(it, navController)
                 return@setOnItemSelectedListener true
             }

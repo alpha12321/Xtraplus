@@ -32,6 +32,7 @@ import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.navigation.fragment.findNavController
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.ui.common.showPlayIcon
 import com.github.andreyasadchy.xtra.model.VideoQuality
 import com.github.andreyasadchy.xtra.ui.game.GameMediaFragmentDirections
 import com.github.andreyasadchy.xtra.ui.game.GamePagerFragmentDirections
@@ -57,10 +58,10 @@ class ExoPlayerFragment : PlayerFragment() {
                 binding.bufferingIndicator.isVisible = playbackState == Player.STATE_BUFFERING
                 val showPlayButton = Util.shouldShowPlayButton(playbackService?.player)
                 if (showPlayButton) {
-                    binding.playerControls.playPause.setImageResource(R.drawable.baseline_play_arrow_black_48)
+                    binding.playerControls.playPause.showPlayIcon(true)
                     binding.playerControls.playPause.visibility = View.VISIBLE
                 } else {
-                    binding.playerControls.playPause.setImageResource(R.drawable.baseline_pause_black_48)
+                    binding.playerControls.playPause.showPlayIcon(false)
                     if (playbackService?.type == BasePlaybackService.STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, false)) {
                         binding.playerControls.playPause.visibility = View.GONE
                     }
@@ -77,10 +78,10 @@ class ExoPlayerFragment : PlayerFragment() {
                 binding.bufferingIndicator.isVisible = playbackService?.player?.playbackState == Player.STATE_BUFFERING
                 val showPlayButton = Util.shouldShowPlayButton(playbackService?.player)
                 if (showPlayButton) {
-                    binding.playerControls.playPause.setImageResource(R.drawable.baseline_play_arrow_black_48)
+                    binding.playerControls.playPause.showPlayIcon(true)
                     binding.playerControls.playPause.visibility = View.VISIBLE
                 } else {
-                    binding.playerControls.playPause.setImageResource(R.drawable.baseline_pause_black_48)
+                    binding.playerControls.playPause.showPlayIcon(false)
                     if (playbackService?.type == BasePlaybackService.STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, false)) {
                         binding.playerControls.playPause.visibility = View.GONE
                     }
@@ -95,10 +96,10 @@ class ExoPlayerFragment : PlayerFragment() {
 
             override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
                 if (Util.shouldShowPlayButton(playbackService?.player)) {
-                    binding.playerControls.playPause.setImageResource(R.drawable.baseline_play_arrow_black_48)
+                    binding.playerControls.playPause.showPlayIcon(true)
                     binding.playerControls.playPause.visibility = View.VISIBLE
                 } else {
-                    binding.playerControls.playPause.setImageResource(R.drawable.baseline_pause_black_48)
+                    binding.playerControls.playPause.showPlayIcon(false)
                     if (playbackService?.type == BasePlaybackService.STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, false)) {
                         binding.playerControls.playPause.visibility = View.GONE
                     }
@@ -302,10 +303,10 @@ class ExoPlayerFragment : PlayerFragment() {
                         }
                         updateProgress()
                         if (Util.shouldShowPlayButton(player)) {
-                            binding.playerControls.playPause.setImageResource(R.drawable.baseline_play_arrow_black_48)
+                            binding.playerControls.playPause.showPlayIcon(true)
                             binding.playerControls.playPause.visibility = View.VISIBLE
                         } else {
-                            binding.playerControls.playPause.setImageResource(R.drawable.baseline_pause_black_48)
+                            binding.playerControls.playPause.showPlayIcon(false)
                             if (playbackService?.type == BasePlaybackService.STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, false)) {
                                 binding.playerControls.playPause.visibility = View.GONE
                             }

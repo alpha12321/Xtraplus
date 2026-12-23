@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/ic_morph_pause">
+    <target android:name="left" android:animation="@animator/morph_left_to_play" />
+    <target android:name="right" android:animation="@animator/morph_right_to_play" />
+</animated-vector>

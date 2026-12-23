@@ -204,7 +204,7 @@ class ContinueVodsFragment : Fragment(), Scrollable {
                         more.isVisible -> R.string.resume_older
                         else -> R.string.resume_empty
                     })
-                    skeleton.isVisible = false
+                    skeleton.setLoading(false, list, overlap = false)
                     list.isVisible = cards.isNotEmpty()
                     (status.layoutParams as LinearLayout.LayoutParams).apply {
                         weight = if (cards.isEmpty()) 1f else 0f

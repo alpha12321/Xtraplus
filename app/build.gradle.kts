@@ -27,8 +27,8 @@ android {
         applicationId = "com.github.andreyasadchy.xtraplus"
         minSdk = 24
         targetSdk = 37
-        versionCode = 139
-        versionName = "1.0.1"
+        versionCode = 140
+        versionName = "1.1.0"
     }
 
     buildTypes {
@@ -88,6 +88,7 @@ dependencies {
     implementation(libs.paging.runtime)
     implementation(libs.preference.ktx)
     implementation(libs.recyclerview)
+    implementation(libs.dynamicanimation)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     implementation(libs.room.paging)

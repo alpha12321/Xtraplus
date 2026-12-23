@@ -55,7 +55,7 @@ abstract class PagedListFragment : BaseNetworkFragment(), IntegrityDialog.Listen
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     pagingAdapter.loadStateFlow.collectLatest { loadState ->
                         progressBar.isVisible = false
-                        loadingCards.isVisible = loadState.refresh is LoadState.Loading && pagingAdapter.itemCount == 0
+                        loadingCards.setLoading(loadState.refresh is LoadState.Loading && pagingAdapter.itemCount == 0, recyclerView)
                         if (enableSwipeRefresh) {
                             swipeRefresh.isRefreshing = loadState.refresh is LoadState.Loading && pagingAdapter.itemCount != 0
                         }

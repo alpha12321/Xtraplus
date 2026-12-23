@@ -2,7 +2,7 @@ name: Build Xtra+
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'preview/**' ]
     paths-ignore:
       - '**.md'
   workflow_dispatch:
@@ -44,8 +44,14 @@ jobs:
           test -f "${apk[0]}"
           version=$(basename "${apk[0]}" -release.apk)
           tag="v${version#XtraPlus-}"
+          channel=--latest
+          if [[ "$GITHUB_REF_NAME" == preview/* ]]; then
+            # Test builds are pre-releases, so the in-app updater never offers them.
+            tag="$tag-beta.$GITHUB_RUN_NUMBER"
+            channel=--prerelease
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists. Increase versionName and versionCode to publish a new build."
             exit 0
           fi
-          gh release create "$tag" "${apk[0]}" --target "$GITHUB_SHA" --title "Xtra+ $tag" --notes-file RELEASE_NOTES.md --latest
+          gh release create "$tag" "${apk[0]}" --target "$GITHUB_SHA" --title "Xtra+ $tag" --notes-file RELEASE_NOTES.md "$channel"
