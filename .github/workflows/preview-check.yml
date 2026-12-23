@@ -27,8 +27,3 @@ jobs:
           profile: pixel_7
           disable-animations: false
           script: bash checks/device/smoke.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: device-check
-          path: shots
