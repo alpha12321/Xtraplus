@@ -89,6 +89,10 @@ class PanelMotion(private val view: View) {
         }
     }
 
+    fun note(text: () -> String) {
+        if (trace) log(text())
+    }
+
     /** Stop where the panel is now. */
     fun cancel() {
         if (trace && isRunning) log("caught")

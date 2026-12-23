@@ -537,6 +537,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             gestures = control
             val speedOrigin = IntArray(2)
             dragView.setOnTouchListener { _, event ->
+                if (event.actionMasked != MotionEvent.ACTION_MOVE) panel?.note { "touch ${event.actionMasked} ${event.x.toInt()},${event.y.toInt()} max=$isMaximized anim=$isAnimating pointer=$activePointerId" }
                 if (event.actionMasked == MotionEvent.ACTION_DOWN && !isAnimating && isMaximized &&
                     playbackService != null && playbackService?.type != BasePlaybackService.STREAM) {
                     val button = playerControls.speed
