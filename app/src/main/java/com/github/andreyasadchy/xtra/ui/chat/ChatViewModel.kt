@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -997,18 +998,7 @@ class ChatViewModel(
                         }
                     }
                     if (list.isNotEmpty()) {
-                        synchronized(chatMessages) {
-                            val left = messageLimit - chatMessages.size
-                            if (left > 0) {
-                                val items = list.takeLast(left)
-                                chatMessages.addAll(0, items)
-                                Pair(items, chatMessages.lastIndex)
-                            } else null
-                        }.let {
-                            if (it != null) {
-                                addMessages.emit(it)
-                            }
-                        }
+                        addHistory(list)
                     }
                 } catch (e: Exception) {
 
@@ -1056,18 +1046,7 @@ class ChatViewModel(
                             }
                         }
                         if (list.isNotEmpty()) {
-                            synchronized(chatMessages) {
-                                val left = messageLimit - chatMessages.size
-                                if (left > 0) {
-                                    val items = list.takeLast(left)
-                                    chatMessages.addAll(0, items)
-                                    Pair(items, chatMessages.lastIndex)
-                                } else null
-                            }.let {
-                                if (it != null) {
-                                    addMessages.emit(it)
-                                }
-                            }
+                            addHistory(list)
                         }
                     } catch (e: Exception) {
 
@@ -1126,8 +1105,9 @@ class ChatViewModel(
         )
     }
 
-    suspend fun onMessage(message: ChatMessage) {
-        synchronized(chatMessages) {
+    /** The list and its adapter notification change together on the main thread, so no layout can see one without the other. */
+    suspend fun onMessage(message: ChatMessage) = withContext(Dispatchers.Main.immediate) {
+        val added = synchronized(chatMessages) {
             chatMessages.add(message)
             val removeCount = if (chatMessages.size > messageLimit) {
                 chatMessages.size - messageLimit
@@ -1135,16 +1115,34 @@ class ChatViewModel(
             if (newMessage.subscriptionCount.value > 0) {
                 Triple(message, chatMessages.lastIndex, removeCount)
             } else {
-                if (removeCount > 0) {
-                    repeat(removeCount) {
-                        chatMessages.removeAt(0)
-                    }
+                repeat(removeCount) {
+                    chatMessages.removeAt(0)
                 }
                 null
             }
-        }?.let {
-            newMessage.emit(it)
         }
+        if (added != null) newMessage.emit(added)
+    }
+
+    private suspend fun addHistory(list: List<ChatMessage>) = withContext(Dispatchers.Main.immediate) {
+        val added = synchronized(chatMessages) {
+            val left = messageLimit - chatMessages.size
+            if (left > 0) {
+                val items = list.takeLast(left)
+                chatMessages.addAll(0, items)
+                Pair(items, chatMessages.lastIndex)
+            } else null
+        }
+        if (added != null) addMessages.emit(added)
+    }
+
+    private suspend fun clearMessages() = withContext(Dispatchers.Main.immediate) {
+        val size = synchronized(chatMessages) {
+            val size = chatMessages.size
+            chatMessages.clear()
+            size
+        }
+        removeMessages.emit(size)
     }
 
     fun startLiveChat(channelId: String?, channelLogin: String) {
@@ -1316,13 +1314,7 @@ class ChatViewModel(
         predictionSecondsLeft.value = null
         predictionTimer?.cancel()
         viewModelScope.launch {
-            synchronized(chatMessages) {
-                val size = chatMessages.size
-                chatMessages.clear()
-                size
-            }.let {
-                removeMessages.emit(it)
-            }
+            clearMessages()
             onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.disconnected)))
         }
         if (!hideRaid.value) {
@@ -2796,13 +2788,7 @@ class ChatViewModel(
         }
 
         override suspend fun clearMessages() {
-            synchronized(chatMessages) {
-                val size = chatMessages.size
-                chatMessages.clear()
-                size
-            }.let {
-                removeMessages.emit(it)
-            }
+            clearMessages()
         }
 
         override suspend fun getIntegrityToken() {

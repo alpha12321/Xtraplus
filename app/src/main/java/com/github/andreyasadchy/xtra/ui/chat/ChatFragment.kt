@@ -841,6 +841,12 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         return requireContext().prefs().getString(C.CHAT_MOTION_MODE, "adaptive") ?: "adaptive"
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Messages can change without notifications while the screen is stopped.
+        adapter?.notifyDataSetChanged()
+    }
+
     override fun onResume() {
         super.onResume()
         applyChatMotion()

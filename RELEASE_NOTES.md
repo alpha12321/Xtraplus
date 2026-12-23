@@ -3,3 +3,4 @@
 - Swiping back moves the player smoothly into the mini player
 - Thumbnails grow into the player when you open a stream or VOD
 - New page, tab, loading and button animations
+- Fixed a crash in live chat
