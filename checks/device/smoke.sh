@@ -6,10 +6,13 @@ alive(){ adb shell pidof $P > /dev/null && say "$1 running" || say "$1 NOT RUNNI
 # Motion since the previous step, one line per frame.
 step(){ say "--- $1"; adb logcat -d -v time -s XtraMotion:D | grep XtraMotion | sed -E 's/^[^ ]+ [0-9]+:[0-9]+:([0-9.]+).*\): /\1 /' | awk '!s[$0]++' > m.txt
   grep -vE ' at ' m.txt | head -12 >> $S; say "frames: $(grep -c ' at ' m.txt)"; grep ' at ' m.txt | awk '{k=$2$3$4$5} k!=p{print} {p=k}' | awk 'NR%8==1' | head -14 >> $S; adb logcat -c; }
-has(){ adb shell dumpsys activity top | grep -E 'app:id/(slidingLayout|playerSurface|chatLayout)' | sed 's/^ *//' | cut -c1-140 >> $S; }
+focus(){ say "focus: $(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | sed 's/^ *//' | cut -c1-150 | tr '\n' ' ')"; }
+frags(){ adb shell dumpsys activity $P | grep -oE '(IntegrityDialog|[A-Za-z]+Dialog[A-Za-z]*|ExoPlayerFragment|MediaPlayerFragment)\{[^}]*\}' | sort -u | cut -c1-110 | head -6 >> $S; }
+has(){ focus; frags; adb shell dumpsys activity top | grep -E 'app:id/(slidingLayout|playerSurface|chatLayout)' | sed 's/^ *//' | cut -c1-140 >> $S; }
 home(){ adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; }
 opened(){ for i in $(seq 1 20); do adb shell dumpsys activity top | grep -q 'app:id/slidingLayout' && return 0; sleep 1; done; return 1; }
 for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k 1; done
+adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put global hide_error_dialogs 1
 adb shell setprop log.tag.XtraMotion DEBUG
 adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
 adb install -r apk/*.apk
@@ -25,8 +28,8 @@ PX=$((W/2)); PY=$((H*15/100))
 adb shell input swipe $PX $PY $PX $((PY+H*30/100)) 90; sleep 2; step "fling down"; has
 # Mini player: half size, bottom right.
 MX=$((W*72/100)); MY=$((H*82/100))
-adb shell input tap $MX $MY; sleep 2; step "tap mini to open"
-adb shell input swipe 1 $((H/2)) $((W*60/100)) $((H/2)) 700; sleep 2; step "back gesture"
+adb shell input tap $MX $MY; sleep 2; step "tap mini to open"; has
+adb shell input swipe 1 $((H/2)) $((W*60/100)) $((H/2)) 700; sleep 2; step "back gesture"; has
 adb shell input swipe $MX $MY $((MX-W/4)) $MY 600; sleep 2; step "drag and let go"
 adb shell input tap $MX $MY; sleep 2; step "open again"
 adb shell input swipe $PX $PY $PX $((PY+H*30/100)) 90; adb shell input swipe $MX $MY $((MX-60)) $MY 300; sleep 2; step "fling then catch"
@@ -35,6 +38,7 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb shell input keyevent BACK; sleep 3; step "landscape to mini"; adb shell settings put system user_rotation 0; sleep 4; say "--- portrait again"; has; alive rotate
 adb shell input swipe $((MX-100)) $MY $((W-10)) $MY 60; sleep 2; step "throw away"; say "left in window:"; has; alive dismissed
 for i in 1 2 3; do adb shell input tap $TX $TY; sleep 6; adb shell input keyevent HOME; sleep 3; home; sleep 4; adb shell input keyevent BACK; sleep 2; done; alive return
+adb logcat -d | grep -E 'ANR in|InputDispatcher.*(drop|not responding|untrusted)|Untrusted' | cut -c1-200 | sort -u | head -8 >> $S
 adb logcat -d -b crash > crash.txt
 echo ===RESULT; cat $S; echo "crashes: $(grep -c 'FATAL EXCEPTION' crash.txt)"; cat crash.txt; echo ===END
 exit 0
