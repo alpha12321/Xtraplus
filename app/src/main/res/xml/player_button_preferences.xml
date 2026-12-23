@@ -63,13 +63,6 @@
         android:icon="@drawable/exo_ic_speed"
         app:singleLineTitle="false" />
 
-    <EditTextPreference
-        android:defaultValue="0.25\n0.5\n0.75\n1.0\n1.25\n1.5\n1.75\n2.0\n2.25\n2.5\n2.75\n3.0"
-        android:key="player_speed_list"
-        android:title="@string/playback_speeds"
-        app:iconSpaceReserved="false"
-        app:singleLineTitle="false" />
-
     <SwitchPreferenceCompat
         android:defaultValue="true"
         android:key="player_settings"

@@ -47,6 +47,8 @@ import com.github.andreyasadchy.xtra.util.NetworkUtils
 import com.github.andreyasadchy.xtra.util.NetworkUtils.executeAsync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -2078,23 +2080,55 @@ class PlayerRepository(
         videoSwapDao.update(item)
     }
 
+    private val recentVods by lazy { appContext.getSharedPreferences("vod_recent", Context.MODE_PRIVATE) }
+
+    private val removedVods = RemovedVods()
+    private val positionLock = Mutex()
+
     fun loadVideoPositions() = kotlinx.coroutines.flow.combine(videoPositions.getAll(), WatchSync.changes) { rows, _ ->
-        WatchSync.positions(appContext) ?: rows
+        WatchSync.positions(appContext) ?: rows.sortedWith(
+            compareByDescending<VideoPosition> { recentVods.getLong(it.id.toString(), 0L) }.thenByDescending { it.id }
+        )
     }
 
     suspend fun getVideoPosition(id: Long) = withContext(Dispatchers.IO) {
+        positionLock.withLock { removedVods.opened(id) }
         val task = WatchSync.refresh(appContext)
         if (task != null) kotlinx.coroutines.withTimeoutOrNull(1200L) { task.join() }
         val synced = WatchSync.positions(appContext)
         if (synced == null) videoPositions.getById(id) else synced.find { it.id == id }
     }
 
-    suspend fun saveVideoPosition(position: VideoPosition) = withContext(Dispatchers.IO) {
-        if (!WatchSync.save(appContext,position)) videoPositions.insert(position)
+    /** Player autosaves are ignored for a VOD removed while it was open. Opening it again resumes saving. */
+    suspend fun saveVideoPosition(position: VideoPosition, chosenByUser: Boolean = false) = withContext(Dispatchers.IO) {
+        positionLock.withLock {
+            if (chosenByUser) removedVods.opened(position.id)
+            if (removedVods.canSave(position.id) && !WatchSync.save(appContext,position)) {
+                recentVods.edit().putLong(position.id.toString(), System.currentTimeMillis()).apply()
+                videoPositions.insert(position)
+            }
+        }
+    }
+
+    suspend fun deleteVideoPosition(id: Long) = withContext(Dispatchers.IO) {
+        require(id > 0)
+        positionLock.withLock {
+            removedVods.removed(id)
+            if (!WatchSync.save(appContext, null, removeId = id)) {
+                videoPositions.deleteById(id)
+                recentVods.edit().remove(id.toString()).apply()
+            }
+        }
     }
 
     suspend fun deleteVideoPositions() = withContext(Dispatchers.IO) {
-        if (!WatchSync.save(appContext,null)) videoPositions.deleteAll()
+        positionLock.withLock {
+            removedVods.removedAll()
+            if (!WatchSync.save(appContext,null)) {
+                recentVods.edit().clear().apply()
+                videoPositions.deleteAll()
+            }
+        }
     }
 
     suspend fun getPlaybackStates() = withContext(Dispatchers.IO) {

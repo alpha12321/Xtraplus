@@ -6,7 +6,7 @@ An unofficial fork of [Xtra](https://github.com/crackededed/Xtra) for Android fo
 
 ## What's different from Xtra
 - **Chat scrolling:** Choose Adaptive (default), Classic or Twitch-style in **Player → ⋮ → Chat scrolling** or **Settings → Chat → Chat scrolling**. See [2.63.1](CHANGES-2.63.1.md). See [changes](CHANGES-2.63.0.md).
-- **YouTube-style speed & quality menus:** Tapping the speed or quality button in the player opens a floating popover directly below the button—featuring a full-width speed slider (`0.25x`–`3.0x` in `0.25x` steps) with quick-select chips.
+- **Speed & quality controls:** Tap the speed button to cycle through your presets, or hold it and slide onto a tile. Set your own presets in **Settings → Player → Speed button presets**. The quality button opens a menu right below it.
 - **Refreshed UI:** Redesigned streamer profile header, rounded game posters with left-aligned tag pills, 3-dot menus on live stream cards, gradient-scrim video player controls, cleaner search history, and card-style Settings with icons.
 - **100% FOSS build:** Proprietary Google ML Kit dependencies removed for F-Droid / IzzyOnDroid compatibility and a smaller APK.
 - **Side-by-side install:** Uses its own package ID (`com.github.andreyasadchy.xtraplus`), so you can install it alongside official Xtra without overwriting your existing setup.

@@ -288,11 +288,14 @@ class MediaPlayerFragment : PlayerFragment() {
 
     override fun getCurrentPosition(): Long? = playbackService?.player?.currentPosition?.toLong()
 
+    override fun isReplayReady() = runCatching { super.isReplayReady() || playbackService?.player?.isPlaying == true }.getOrDefault(false)
+
     override fun getCurrentSpeed(): Float {
         return if (playbackService?.type == BasePlaybackService.STREAM) {
             1f
         } else {
-            requireContext().prefs().getFloat(C.PLAYER_SPEED, 1f)
+            runCatching { playbackService?.player?.playbackParams?.speed }.getOrNull()
+                ?: requireContext().prefs().getFloat(C.PLAYER_SPEED, 1f)
         }
     }
 
@@ -391,6 +394,7 @@ class MediaPlayerFragment : PlayerFragment() {
     }
 
     override fun changeQuality(selectedQuality: VideoQuality?) {
+        cancelQualityRecovery()
         playbackService?.changeQuality(selectedQuality)
     }
 
@@ -454,6 +458,7 @@ class MediaPlayerFragment : PlayerFragment() {
 
     override fun onNetworkRestored() {
         if (isResumed) {
+            recoverQuality()
             if (playbackService?.type == BasePlaybackService.STREAM) {
                 restartPlayer()
             } else {
@@ -465,6 +470,7 @@ class MediaPlayerFragment : PlayerFragment() {
     }
 
     override fun onNetworkLost() {
+        rememberQuality()
         if (playbackService?.type != BasePlaybackService.STREAM && isResumed) {
             playbackService?.player?.stop()
             playbackService?.updatePlayingState()

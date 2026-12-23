@@ -103,6 +103,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     protected var isMaximized = true
     private var isChatOpen = true
     private var isKeyboardShown = false
+    private var scrubPreview: ScrubPreview? = null
+    private var gestures: PlaybackGestures? = null
+    private var dragPercent: Int? = null
     private var activeSpeedPopup: PlayerSpeedPopup? = null
     private var activeQualityPopup: PlayerQualityPopup? = null
     private var resizeMode = 0
@@ -142,10 +145,12 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             panel.scaleX = 1f - .065f * backEvent.progress
             panel.scaleY = panel.scaleX
             panel.translationY = panel.height * .08f * backEvent.progress
+            panel.translationX = panel.width * .028f * backEvent.progress *
+                (if (backEvent.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT) 1 else -1)
         }
         override fun handleOnBackCancelled() {
             view?.findViewById<View>(R.id.slidingLayout)?.animate()?.scaleX(1f)?.scaleY(1f)
-                ?.translationY(0f)?.setInterpolator(settleCurve)?.setDuration(175L)?.start()
+                ?.translationY(0f)?.translationX(0f)?.setInterpolator(settleCurve)?.setDuration(175L)?.start()
         }
         override fun handleOnBackPressed() {
             minimize()
@@ -153,6 +158,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     open fun getCurrentPosition(): Long? = null
+    /** False while the media is still loading, when the position reads 0 instead of the resume point. */
+    open fun isReplayReady(): Boolean = (getCurrentPosition() ?: 0L) > 0L
     open fun getCurrentSpeed(): Float? = null
     open fun getCurrentVolume(): Float? = null
     open fun getTotalDuration(): Long? = null
@@ -171,6 +178,48 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     open fun getUnavailableQualities(): List<VideoQuality> = emptyList()
     open fun showPlaylistTags(mediaPlaylist: Boolean) {}
     open fun changeQuality(selectedQuality: VideoQuality?) {}
+
+    private var qualityBeforeDrop: String? = null
+    private var recoveryJob: kotlinx.coroutines.Job? = null
+    protected fun rememberQuality() {
+        recoveryJob?.cancel()
+        qualityBeforeDrop = playbackService?.quality?.name?.takeUnless {
+            it == VideoQuality.CHAT_ONLY_QUALITY || it == VideoQuality.AUDIO_ONLY_QUALITY
+        }
+    }
+
+    protected fun recoverQuality() {
+        val target = qualityBeforeDrop ?: return
+        qualityBeforeDrop = null
+        val service = playbackService ?: return
+        if (!requireContext().prefs().getBoolean("return_quality", true)) return
+        recoveryJob = viewLifecycleOwner.lifecycleScope.launch {
+            var stable = 0
+            var last = runCatching { getCurrentPosition() }.getOrNull()
+            repeat(90) {
+                delay(1000L)
+                if (service !== playbackService) return@launch
+                val current = runCatching { getCurrentPosition() }.getOrNull()
+                val delta = (current ?: 0) - (last ?: 0)
+                last = current
+                stable = if (delta in 100L..4500L) stable + 1 else 0
+                if (stable >= 6 && isResumed) {
+                    val match = service.qualities?.firstOrNull { it.name == target }
+                    if (match != null) {
+                        recoveryJob = null
+                        if (this@PlayerFragment is ExoPlayerFragment || service.quality?.name != target)
+                            changeQuality(match)
+                        return@launch
+                    }
+                }
+            }
+        }
+    }
+
+    protected fun cancelQualityRecovery() {
+        recoveryJob?.cancel()
+        qualityBeforeDrop = null
+    }
     open fun startAudioOnly() {}
     open fun close(deleteStates: Boolean = true) {}
     open fun retry(item: String) {}
@@ -257,7 +306,14 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 disableBackground()
             }
             isChatOpen = requireContext().prefs().getBoolean(C.KEY_CHAT_OPENED, true) && !requireContext().prefs().getBoolean(C.CHAT_DISABLE, false)
-            chatWidthLandscape = requireContext().prefs().getInt(C.LANDSCAPE_CHAT_WIDTH, 0)
+            val metrics = resources.displayMetrics
+            val prefsForWidth = requireContext().prefs()
+            chatWidthLandscape = landscapeChatWidth(maxOf(metrics.widthPixels, metrics.heightPixels),
+                minOf(metrics.widthPixels, metrics.heightPixels), metrics.density,
+                prefsForWidth.getInt(C.LANDSCAPE_CHAT_PERCENT, 0))
+            slidingLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                applyLandscapeChatWidth()
+            }
             resizeMode = requireContext().prefs().getInt(C.ASPECT_RATIO_LANDSCAPE, AspectRatioFrameLayout.RESIZE_MODE_FIT)
             aspectRatioFrameLayout.setAspectRatio(16f / 9f)
             initLayout()
@@ -375,7 +431,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             moveAnimation = slidingLayout.animate().apply {
                                 translationX(0f)
                                 translationY(0f)
-                                setInterpolator(settleCurve).setDuration(205L)
+                                setInterpolator(settleCurve).setDuration(185L)
                                 setListener(
                                     object : AnimatorListenerAdapter() {
                                         override fun onAnimationEnd(animation: Animator) {
@@ -402,7 +458,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             isAnimating = true
                             slidingLayout.animate().apply {
                                 translationX(slidingLayout.translationX + (slidingLayout.width * slidingLayout.scaleX))
-                                setInterpolator(settleCurve).setDuration(205L)
+                                setInterpolator(settleCurve).setDuration(185L)
                                 start()
                             }
                             close()
@@ -412,7 +468,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             isAnimating = true
                             slidingLayout.animate().apply {
                                 translationX(slidingLayout.translationX - (slidingLayout.width * slidingLayout.scaleX))
-                                setInterpolator(settleCurve).setDuration(205L)
+                                setInterpolator(settleCurve).setDuration(185L)
                                 start()
                             }
                             close()
@@ -445,7 +501,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                         moveAnimation = slidingLayout.animate().apply {
                                             newX?.let { translationX(it) }
                                             newY?.let { translationY(it) }
-                                            setInterpolator(settleCurve).setDuration(205L)
+                                            setInterpolator(settleCurve).setDuration(185L)
                                             start()
                                         }
                                     }
@@ -461,7 +517,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                     moveAnimation = slidingLayout.animate().apply {
                                         translationX(0f - scaledXDiff - ((insets?.left ?: 0) * slidingLayout.scaleX) + newX)
                                         translationY(0f - scaledYDiff - ((insets?.top ?: 0) * slidingLayout.scaleY) + newY)
-                                        setInterpolator(settleCurve).setDuration(205L)
+                                        setInterpolator(settleCurve).setDuration(185L)
                                         start()
                                     }
                                 }
@@ -471,7 +527,30 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 }
             }
 
+            val control = PlaybackGestures(playerLayout, this@PlayerFragment)
+            gestures = control
+            val speedOrigin = IntArray(2)
             dragView.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN && !isAnimating && isMaximized &&
+                    playbackService != null && playbackService?.type != BasePlaybackService.STREAM) {
+                    val button = playerControls.speed
+                    if (button.isShown) {
+                        button.getLocationOnScreen(speedOrigin)
+                        if (event.rawX - speedOrigin[0] in 0f..button.width.toFloat() &&
+                            event.rawY - speedOrigin[1] in 0f..button.height.toFloat()) {
+                            playerControls.root.removeCallbacks(controllerHideAction)
+                            control.begin(event, true)
+                            return@setOnTouchListener true
+                        }
+                    }
+                    if (!playerControls.root.isVisible && prefsForWidth.getBoolean("hold_boost", true)) {
+                        control.begin(event, false)
+                    }
+                } else if (control.consume(event)) {
+                    if (event.actionMasked == MotionEvent.ACTION_UP && playerControls.root.isVisible)
+                        showController(force = true)
+                    return@setOnTouchListener true
+                }
                 if (!isAnimating) {
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
@@ -581,6 +660,94 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 }
                 true
             }
+            val grip = View(requireContext()).apply {
+                contentDescription = getString(R.string.divider_help)
+                fun handle(active: Boolean): android.graphics.drawable.Drawable {
+                    val d = metrics.density
+                    val side = ((if (active) 10 else 12)*d).toInt()
+                    return android.graphics.drawable.InsetDrawable(
+                        android.graphics.drawable.GradientDrawable().apply {
+                            cornerRadius = 9*d
+                            setStroke((1.5f*d).toInt().coerceAtLeast(1), if (active) 0xffdedee4.toInt() else 0x65ffffff)
+                            setColor(if (active) 0xff08080a.toInt() else 0x99000000.toInt())
+                        }, side, (9*d).toInt(), side, (9*d).toInt())
+                }
+                background = android.graphics.drawable.StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_pressed), handle(true))
+                    addState(intArrayOf(), handle(false))
+                }
+            }
+            chatLayout.addView(grip, android.widget.RelativeLayout.LayoutParams(
+                (34*metrics.density).toInt(), (112*metrics.density).toInt()).apply {
+                addRule(android.widget.RelativeLayout.ALIGN_PARENT_START)
+                addRule(android.widget.RelativeLayout.CENTER_VERTICAL)
+            })
+            chatLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                grip.isVisible = !isPortrait && isMaximized && useController && !isKeyboardShown
+            }
+            grip.isVisible = !isPortrait && isMaximized
+            var downX = 0f
+            var downWidth = 0
+            var downFingerY = 0f
+            var resizing = false
+            var scrolling = false
+            grip.setOnTouchListener { v, e ->
+                fun forward(action: Int) {
+                    val copy = MotionEvent.obtain(e)
+                    copy.offsetLocation(v.left.toFloat(), v.top.toFloat())
+                    copy.action = action
+                    try { chatLinearLayout.dispatchTouchEvent(copy) } finally { copy.recycle() }
+                }
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = e.rawX
+                        downFingerY = e.rawY
+                        downWidth = chatWidthLandscape
+                        scrolling = false
+                        resizing = false
+                        forward(MotionEvent.ACTION_DOWN)
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = kotlin.math.abs(e.rawX-downX)
+                        val dy = kotlin.math.abs(e.rawY-downFingerY)
+                        if (!resizing && !scrolling && maxOf(dx,dy) > touchSlop) {
+                            resizing = dx > dy * 1.5f
+                            scrolling = !resizing
+                            if (resizing) {
+                                forward(MotionEvent.ACTION_CANCEL)
+                                v.isPressed = true
+                                v.parent.requestDisallowInterceptTouchEvent(true)
+                                v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                            }
+                        }
+                        if (!resizing) {
+                            forward(MotionEvent.ACTION_MOVE)
+                            return@setOnTouchListener true
+                        }
+                        val total = slidingLayout.width - slidingLayout.paddingLeft - slidingLayout.paddingRight
+                        val delta = (downX - e.rawX) * (if (v.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1)
+                        if (total > 0 && (dragPercent != null || kotlin.math.abs(delta) > touchSlop)) {
+                            dragPercent = Math.round(100f * (downWidth + delta) / total).coerceIn(18,35)
+                            applyLandscapeChatWidth()
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (!resizing) {
+                            forward(e.actionMasked)
+                            return@setOnTouchListener true
+                        }
+                        v.isPressed = false
+                        resizing = false
+                        if (e.actionMasked == MotionEvent.ACTION_UP) dragPercent?.let { value ->
+                            prefsForWidth.edit { putInt(C.LANDSCAPE_CHAT_PERCENT, value) }
+                        }
+                        dragPercent = null
+                        applyLandscapeChatWidth()
+                        v.parent.requestDisallowInterceptTouchEvent(false)
+                    }
+                }
+                true
+            }
             chatTouchView.setOnTouchListener { _, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
@@ -602,6 +769,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             }
             with(playerControls) {
                 root.setOnTouchListener { _, event ->
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN && isMaximized &&
+                        playbackService != null && playbackService?.type != BasePlaybackService.STREAM &&
+                        prefsForWidth.getBoolean("hold_boost", true)) control.begin(event, false)
                     controllerTapDetector.onTouchEvent(event)
                 }
                 playPause.setOnClickListener {
@@ -621,6 +791,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 progressBar.addListener(
                     object : TimeBar.OnScrubListener {
                         override fun onScrubStart(timeBar: TimeBar, position: Long) {
+                            scrubPreview?.close()
+                            playbackService?.let { service ->
+                                val length = getTotalDuration()?.takeIf { it > 0 }
+                                    ?: service.durationSeconds?.times(1000L) ?: 0L
+                                scrubPreview = ScrubPreview(binding.playerLayout, binding.playerControls.progressBar)
+                                    .also { it.start(service, length, position) }
+                            }
                             binding.playerControls.progressBar.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                             binding.playerControls.progressBar.animate().scaleY(1.22f).setDuration(100L).start()
                             binding.playerControls.position.text = DateUtils.formatElapsedTime(position / 1000)
@@ -628,10 +805,13 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         }
 
                         override fun onScrubMove(timeBar: TimeBar, position: Long) {
+                            scrubPreview?.move(position)
                             binding.playerControls.position.text = DateUtils.formatElapsedTime(position / 1000)
                         }
 
                         override fun onScrubStop(timeBar: TimeBar, position: Long, canceled: Boolean) {
+                            scrubPreview?.close()
+                            scrubPreview = null
                             binding.playerControls.progressBar.animate().scaleY(1f).setDuration(140L).start()
                             if (!canceled) {
                                 seek(position)
@@ -936,9 +1116,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 } else {
                     if (requireContext().prefs().getBoolean(C.PLAYER_SPEED_BUTTON, true)) {
                         speed.visibility = View.VISIBLE
-                        speed.setOnClickListener { anchor ->
+                        speed.setOnClickListener {
                             showController(force = true)
-                            showSpeedDialog(anchor)
+                            gestures?.cycle()
                         }
                     }
                 }
@@ -1414,6 +1594,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
             }
         }
     }
+
+    fun cycleSpeed() { gestures?.cycle() }
 
     fun showSpeedDialog(anchor: View? = null) {
         val speed = getCurrentSpeed()
@@ -1956,7 +2138,24 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     fun getIsPortrait() = isPortrait
 
-    fun applyChatMotion() = chatFragment?.applyChatMotion()
+    fun applyLandscapeChatWidth() {
+        if (isPortrait || isKeyboardShown || !isMaximized || !useController || view == null) return
+        with(binding) {
+            val panel = slidingLayout
+            val available = panel.width - panel.paddingLeft - panel.paddingRight
+            val height = panel.height - panel.paddingTop - panel.paddingBottom
+            val percent = dragPercent ?: panel.context.prefs().getInt(C.LANDSCAPE_CHAT_PERCENT, 0)
+            val next = landscapeChatWidth(available, height, resources.displayMetrics.density, percent)
+            if (next <= 0 || next == chatWidthLandscape) return
+            chatWidthLandscape = next
+            chatLayout.updateLayoutParams { width = next }
+            if (isChatOpen && chatLayout.isVisible) {
+                playerLayout.updateLayoutParams<FrameLayout.LayoutParams> { marginEnd = next }
+            }
+        }
+    }
+
+    fun applyChatMotion() = chatFragment?.recoverAfterMotionChange()
 
     fun reloadEmotes() = chatFragment?.reloadEmotes()
 
@@ -2031,6 +2230,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     override fun onResume() {
         super.onResume()
+        applyLandscapeChatWidth()
         val isInPIPMode = when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> requireActivity().isInPictureInPictureMode
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> !useController && isMaximized
@@ -2125,7 +2325,16 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    override fun onPause() {
+        scrubPreview?.close()
+        scrubPreview = null
+        gestures?.cancel()
+        dragPercent = null
+        super.onPause()
+    }
+
     override fun onStop() {
+        gestures?.cancel()
         super.onStop()
         binding.playerControls.root.removeCallbacks(controllerHideAction)
     }
@@ -2133,6 +2342,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     fun minimize() = minimize(0f)
 
     private fun minimize(fling: Float) {
+        gestures?.cancel()
         with(binding) {
             isMaximized = false
             if (playbackService?.type == BasePlaybackService.STREAM && chatFragment?.emoteMenuIsVisible() == true) {
@@ -2162,7 +2372,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     scaleX(minimizedScaleX)
                     scaleY(minimizedScaleY)
                     setInterpolator(settleCurve)
-                    setDuration((240L - (fling / 24f).toLong()).coerceIn(155L, 240L))
+                    setDuration((210L - (fling / 26f).toLong()).coerceIn(140L, 210L))
                     setListener(
                         object : AnimatorListenerAdapter() {
                             override fun onAnimationStart(animation: Animator) {
@@ -2227,7 +2437,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 translationY(0f)
                 scaleX(1f)
                 scaleY(1f)
-                setInterpolator(settleCurve).setDuration(205L)
+                setInterpolator(settleCurve).setDuration(185L)
                 setListener(
                     object : AnimatorListenerAdapter() {
                         override fun onAnimationStart(animation: Animator) {
@@ -2484,6 +2694,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     override fun onDestroyView() {
+        scrubPreview?.close()
+        scrubPreview = null
+        gestures?.cancel()
+        gestures = null
         velocityTracker?.recycle()
         velocityTracker = null
         activeSpeedPopup?.dismiss()

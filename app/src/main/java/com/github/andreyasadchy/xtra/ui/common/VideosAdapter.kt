@@ -38,6 +38,8 @@ class VideosAdapter(
     private val saveBookmark: (Video) -> Unit,
     private val showGame: Boolean = true,
     private val showChannel: Boolean = true,
+    private val showResumeTime: Boolean = false,
+    private val removeResumePoint: ((Video) -> Unit)? = null,
 ) : PagingDataAdapter<Video, VideosAdapter.PagingViewHolder>(
     object : DiffUtil.ItemCallback<Video>() {
         override fun areItemsTheSame(oldItem: Video, newItem: Video): Boolean =
@@ -95,7 +97,7 @@ class VideosAdapter(
                             } else {
                                 position
                             },
-                            startFromBeginning
+                            startFromBeginning, preview = thumbnail
                         )
                     }
                     root.setOnLongClickListener {
@@ -105,7 +107,8 @@ class VideosAdapter(
                     fragment.requireContext().imageLoader.enqueue(
                         ImageRequest.Builder(fragment.requireContext()).apply {
                             data(item.thumbnail)
-                            diskCachePolicy(CachePolicy.DISABLED)
+                            diskCachePolicy(CachePolicy.ENABLED)
+                            memoryCachePolicy(CachePolicy.ENABLED)
                             crossfade(true)
                             target(thumbnail)
                         }.build()
@@ -136,7 +139,11 @@ class VideosAdapter(
                     }
                     if (item.durationSeconds != null) {
                         duration.visibility = View.VISIBLE
-                        duration.text = DateUtils.formatElapsedTime(item.durationSeconds.toLong())
+                        val total = DateUtils.formatElapsedTime(item.durationSeconds.toLong())
+                        duration.text = if (showResumeTime && position != null) {
+                            context.getString(R.string.vod_left, DateUtils.formatElapsedTime(
+                                (item.durationSeconds.toLong() - position / 1000).coerceAtLeast(0)))
+                        } else total
                     } else {
                         duration.visibility = View.GONE
                     }
@@ -236,6 +243,7 @@ class VideosAdapter(
                     options.setOnClickListener { it ->
                         PopupMenu(context, it).apply {
                             inflate(R.menu.media_item)
+                            menu.findItem(R.id.removeResumePoint).isVisible = removeResumePoint != null
                             if (!item.id.isNullOrBlank()) {
                                 menu.findItem(R.id.bookmark).isVisible = true
                                 if (bookmarks?.find { it.videoId == item.id } != null) {
@@ -246,6 +254,7 @@ class VideosAdapter(
                             }
                             setOnMenuItemClickListener {
                                 when (it.itemId) {
+                                    R.id.removeResumePoint -> removeResumePoint?.invoke(item)
                                     R.id.download -> showDownloadDialog(item)
                                     R.id.bookmark -> saveBookmark(item)
                                     R.id.share -> {

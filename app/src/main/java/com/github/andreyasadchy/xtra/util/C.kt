@@ -55,7 +55,7 @@ object C {
     const val FIRST_LAUNCH8 = "first_launch8"
     const val FIRST_LAUNCH9 = "first_launch9"
     const val SETTINGS_VERSION = "settings_version"
-    const val LANDSCAPE_CHAT_WIDTH = "landscape_chat_width"
+    const val LANDSCAPE_CHAT_PERCENT = "landscape_chat_percent"
     const val KEY_CHAT_OPENED = "key_chat_opened"
     const val KEY_CHAT_BAR_VISIBLE = "key_chat_bar_visible"
     const val SLEEP_TIMER_MINUTES = "sleep_timer_minutes"

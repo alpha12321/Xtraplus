@@ -7,7 +7,8 @@ import com.github.andreyasadchy.xtra.model.chat.VideoChatMessage
 import com.github.andreyasadchy.xtra.repository.GraphQLRepository
 import com.github.andreyasadchy.xtra.util.C
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -42,8 +43,39 @@ class ChatReplayManager(
     private var playbackSpeed: Float? = null
     var isActive = true
 
+    private var retryDelay = 1000L
+    private var retry: Job? = null
+
+    fun ensureRunning() {
+        if (!isActive) return
+        if (!started) start()
+        else if (!isLoading && messageJob?.isActive != true && retry?.isActive != true) recover()
+    }
+
+    fun recover() {
+        if (!isActive) return
+        retry?.cancel()
+        loadJob?.cancel()
+        messageJob?.cancel()
+        started = false
+        cursor = null
+        isLoading = false
+        start()
+    }
+
+    private fun retryLater() {
+        isLoading = false
+        if (!isActive || retry?.isActive == true) return
+        retry = coroutineScope.launch {
+            delay(retryDelay)
+            retryDelay = (retryDelay * 2).coerceAtMost(15000L)
+            retry = null
+            recover()
+        }
+    }
+
     fun start() {
-        if (!started) {
+        if (isActive && !started) {
             started = true
             val currentPosition = getCurrentPosition() ?: 0
             lastCheckedPosition = currentPosition
@@ -57,23 +89,28 @@ class ChatReplayManager(
     }
 
     fun stop() {
+        retry?.cancel()
         loadJob?.cancel()
         messageJob?.cancel()
         isActive = false
     }
 
     private fun load(position: Long? = null) {
+        if (!isActive) return
+        val requestedCursor = if (position == null) cursor else null
         isLoading = true
-        loadJob = coroutineScope.launch(Dispatchers.IO) {
+        // Both repository requests dispatch to IO. Keep queue mutations on Main.
+        loadJob = coroutineScope.launch {
             try {
                 val response = if (position != null) {
-                    graphQLRepository.loadQueryVideoComments(networkLibrary, gqlHeaders, videoId, offset = position.div(1000).toInt())
+                    withTimeoutOrNull(12000L) { graphQLRepository.loadQueryVideoComments(networkLibrary, gqlHeaders, videoId, offset = position.div(1000).toInt()) } ?: error("Chat request timed out")
                 } else {
-                    graphQLRepository.loadQueryVideoComments(networkLibrary, gqlHeaders, videoId, cursor = cursor)
+                    withTimeoutOrNull(12000L) { graphQLRepository.loadQueryVideoComments(networkLibrary, gqlHeaders, videoId, cursor = cursor) } ?: error("Chat request timed out")
                 }
                 if (enableIntegrity) {
                     response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
                         listener.getIntegrityToken()
+                        retryLater()
                         isLoading = false
                         return@launch
                     }
@@ -133,20 +170,24 @@ class ChatReplayManager(
                     } else true
                 } else true
                 messageJob?.cancel()
+                retryDelay = 1000L
                 list.addAll(messages)
                 cursor = if (comments.pageInfo?.hasNextPage != false) comments.edges.lastOrNull()?.cursor?.toString() else null
+                if (cursor == requestedCursor) cursor = null
                 isLoading = false
                 startJob()
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 try {
                     val response = if (position != null) {
-                        graphQLRepository.loadVideoMessages(networkLibrary, gqlHeaders, videoId, offset = position.div(1000).toInt())
+                        withTimeoutOrNull(12000L) { graphQLRepository.loadVideoMessages(networkLibrary, gqlHeaders, videoId, offset = position.div(1000).toInt()) } ?: error("Chat request timed out")
                     } else {
-                        graphQLRepository.loadVideoMessages(networkLibrary, gqlHeaders, videoId, cursor = cursor)
+                        withTimeoutOrNull(12000L) { graphQLRepository.loadVideoMessages(networkLibrary, gqlHeaders, videoId, cursor = cursor) } ?: error("Chat request timed out")
                     }
                     if (enableIntegrity) {
                         response.errors?.find { it.message == C.FAILED_INTEGRITY_CHECK }?.let {
                             listener.getIntegrityToken()
+                            retryLater()
                             isLoading = false
                             return@launch
                         }
@@ -205,12 +246,15 @@ class ChatReplayManager(
                         } else true
                     } else true
                     messageJob?.cancel()
+                    retryDelay = 1000L
                     list.addAll(messages)
                     cursor = if (comments.pageInfo?.hasNextPage != false) comments.edges.lastOrNull()?.cursor else null
+                    if (cursor == requestedCursor) cursor = null
                     isLoading = false
                     startJob()
                 } catch (e: Exception) {
-
+                    if (e is CancellationException) throw e
+                    retryLater()
                 }
             }
         }
@@ -218,7 +262,7 @@ class ChatReplayManager(
 
     private fun startJob() {
         messageJob = coroutineScope.launch {
-            while (isActive) {
+            while (isActive && this@ChatReplayManager.isActive) {
                 val message = list.firstOrNull() ?: break
                 val messageOffset = if (!useOffsetSeconds && createdAt != null && !message.createdAt.isNullOrBlank()) {
                     Instant.parseOrNull(message.createdAt)?.toEpochMilliseconds()?.takeIf { ms -> ms > 0 }?.minus(createdAt)
@@ -238,7 +282,7 @@ class ChatReplayManager(
                         val delay = max(timeLeft, 1) // ExoPlayer getCurrentPosition freezes the app if it's called too rapidly
                         delay(delay.milliseconds)
                     }
-                    if (!isActive) {
+                    if (!isActive || !this@ChatReplayManager.isActive) {
                         break
                     }
                     listener.onChatMessage(
@@ -260,18 +304,20 @@ class ChatReplayManager(
                         load()
                     }
                 } else {
-                    if (!isActive) {
+                    if (!isActive || !this@ChatReplayManager.isActive) {
                         break
                     }
                 }
                 list.remove(message)
             }
+            if (isActive && list.isEmpty() && !isLoading && !cursor.isNullOrBlank()) load()
         }
     }
 
     fun updatePosition(position: Long) {
-        if (started && lastCheckedPosition != position) {
+        if (isActive && started && lastCheckedPosition != position) {
             if (position - lastCheckedPosition !in 0..20000) {
+                retry?.cancel()
                 loadJob?.cancel()
                 messageJob?.cancel()
                 list.clear()
@@ -288,7 +334,7 @@ class ChatReplayManager(
     }
 
     fun updateSpeed(speed: Float) {
-        if (started && playbackSpeed != speed) {
+        if (isActive && started && playbackSpeed != speed) {
             playbackSpeed = speed
             messageJob?.cancel()
             startJob()

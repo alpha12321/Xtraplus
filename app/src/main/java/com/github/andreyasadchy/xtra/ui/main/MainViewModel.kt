@@ -1,5 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.main
 
+import com.github.andreyasadchy.xtra.util.UpdateDetails
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PendingIntent
@@ -104,6 +105,7 @@ class MainViewModel(
     val tag = MutableStateFlow<Tag?>(null)
 
     val updateUrl = MutableSharedFlow<String?>()
+    var updateDetails: UpdateDetails? = null
     var updateSize: Long? = null
     var updateJob: Job? = null
     val updateProgress = MutableSharedFlow<Int>()
@@ -193,7 +195,7 @@ class MainViewModel(
 
     fun saveVideoPosition(id: Long, position: Long) {
         viewModelScope.launch {
-            playerRepository.saveVideoPosition(VideoPosition(id, position))
+            playerRepository.saveVideoPosition(VideoPosition(id, position), chosenByUser = true)
         }
     }
 
@@ -1089,6 +1091,7 @@ class MainViewModel(
                                 (asset["updated_at"]?.jsonPrimitive?.contentOrNull?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L) > lastChecked
                         }
                     }?.jsonObject?.let { asset ->
+                        updateDetails = UpdateDetails.from(response, asset, official)
                         updateSize = asset["size"]?.jsonPrimitive?.longOrNull
                         asset["browser_download_url"]?.jsonPrimitive?.contentOrNull
                     }

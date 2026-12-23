@@ -1,6 +1,11 @@
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <Preference
+        android:key="update_preview"
+        android:title="@string/update_preview"
+        app:iconSpaceReserved="false" />
+
     <EditTextPreference
         android:defaultValue="https://api.github.com/repos/alpha12321/Xtraplus/releases/latest"
         android:key="update_url"

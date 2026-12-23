@@ -46,7 +46,7 @@ import java.util.concurrent.ExecutorService
 class FollowedVideosViewModel(
     private val applicationContext: Context,
     private val channelSortRepository: ChannelSortRepository,
-    playerRepository: PlayerRepository,
+    private val playerRepository: PlayerRepository,
     private val bookmarksRepository: BookmarksRepository,
     private val graphQLRepository: GraphQLRepository,
     private val helixRepository: HelixRepository,
@@ -59,6 +59,15 @@ class FollowedVideosViewModel(
     val filter = MutableStateFlow<Filter?>(null)
     val sortText = MutableStateFlow<CharSequence?>(null)
     val positions = playerRepository.loadVideoPositions()
+
+    fun removeResumePoint(id: Long) = viewModelScope.launch {
+        playerRepository.deleteVideoPosition(id)
+    }
+
+    fun clearResumePoints() = viewModelScope.launch {
+        playerRepository.deleteVideoPositions()
+    }
+
     val bookmarks = bookmarksRepository.getAllFlow()
 
     val sort: String

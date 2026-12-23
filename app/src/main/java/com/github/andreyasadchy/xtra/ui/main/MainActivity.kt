@@ -1,5 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.main
 
+import com.github.andreyasadchy.xtra.ui.player.boundedChatPercent
 import android.app.ActivityOptions
 import android.app.PictureInPictureParams
 import android.util.Rational
@@ -138,6 +139,14 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         prefs = prefs()
         migrateSettings()
+        val savedWidth = prefs.getInt(C.LANDSCAPE_CHAT_PERCENT, -1)
+        val chatPercent = if (savedWidth == -1) {
+            prefs.getInt("chatWidth", 30).let { if (it == 30) 0 else it }
+        } else savedWidth
+        val boundedWidth = boundedChatPercent(chatPercent)
+        if (savedWidth != boundedWidth) {
+            prefs.edit { putInt(C.LANDSCAPE_CHAT_PERCENT, boundedWidth) }
+        }
         if (!prefs.getBoolean("xtraplus_updates_2633", false)) {
             val source = prefs.getString(C.UPDATE_URL, null)
             prefs.edit {
@@ -322,8 +331,8 @@ class MainActivity : AppCompatActivity() {
                     if (it != null) {
                         getAlertDialogBuilder()
                             .setTitle(getString(R.string.update_available))
-                            .setMessage(getString(R.string.update_message))
-                            .setPositiveButton(getString(R.string.yes)) { _, _ ->
+                            .setMessage(viewModel.updateDetails?.message(this@MainActivity, viewModel.updateSize) ?: getString(R.string.update_message))
+                            .setPositiveButton(getString(R.string.download)) { _, _ ->
                                 if (prefs.getBoolean(C.UPDATE_USE_BROWSER, false)) {
                                     try {
                                         val intent = Intent(Intent.ACTION_VIEW, it.toUri()).apply {
@@ -363,7 +372,7 @@ class MainActivity : AppCompatActivity() {
                                     updateDownloadDialog = dialog
                                 }
                             }
-                            .setNegativeButton(getString(R.string.no)) { _, _ ->
+                            .setNegativeButton(getString(R.string.update_later)) { _, _ ->
                                 tokenPrefs().edit {
                                     putLong(C.UPDATE_LAST_CHECKED, System.currentTimeMillis())
                                 }
@@ -957,7 +966,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun startVideo(video: Video, offset: Long?, ignoreSavedPosition: Boolean = false, qualities: String? = null) {
+    fun startVideo(video: Video, offset: Long?, ignoreSavedPosition: Boolean = false, qualities: String? = null, preview: android.widget.ImageView? = null) {
+        prefs.getString("speed_default", "last")?.toFloatOrNull()?.let { initial ->
+            prefs.edit { putFloat(C.PLAYER_SPEED, initial) }
+        }
         (playerFragment as? ExoPlayerFragment)?.close(deleteStates = false)
         viewModel.savePlaybackState(PlaybackState(
             type = BasePlaybackService.VIDEO,
@@ -988,9 +1000,13 @@ class MainActivity : AppCompatActivity() {
             else -> ExoPlayerFragment()
         }
         startPlayer(fragment)
+        if (preview != null && preview.isShown && preview.width > 0 && preview.height > 0) expandPreview(preview)
     }
 
     fun startClip(clip: Clip) {
+        prefs.getString("speed_default", "last")?.toFloatOrNull()?.let { initial ->
+            prefs.edit { putFloat(C.PLAYER_SPEED, initial) }
+        }
         (playerFragment as? ExoPlayerFragment)?.close(deleteStates = false)
         viewModel.savePlaybackState(PlaybackState(
             type = BasePlaybackService.CLIP,
@@ -1019,6 +1035,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun startOfflineVideo(video: OfflineVideo, offset: Long? = null) {
+        prefs.getString("speed_default", "last")?.toFloatOrNull()?.let { initial ->
+            prefs.edit { putFloat(C.PLAYER_SPEED, initial) }
+        }
         (playerFragment as? ExoPlayerFragment)?.close(deleteStates = false)
         viewModel.savePlaybackState(PlaybackState(
             type = BasePlaybackService.OFFLINE_VIDEO,
@@ -1275,10 +1294,6 @@ class MainActivity : AppCompatActivity() {
         }
         if (version < 1) {
             prefs.edit {
-                val width = resources.displayMetrics.widthPixels
-                val height = resources.displayMetrics.heightPixels
-                val chatWidth = ((if (height > width) height else width) * (30 / 100f)).toInt()
-                putInt(C.LANDSCAPE_CHAT_WIDTH, chatWidth)
                 if (resources.getBoolean(R.bool.isTablet)) {
                     putString(C.PORTRAIT_COLUMN_COUNT, "2")
                     putString(C.LANDSCAPE_COLUMN_COUNT, "3")

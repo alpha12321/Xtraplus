@@ -80,7 +80,8 @@ class SmoothChatScrollController(
             }
 
             val dtSeconds = if (lastFrameTimeNanos == 0L) {
-                DEFAULT_FRAME_DT_SECONDS
+                recyclerView.display?.refreshRate?.takeIf { it in 24f..360f }?.let { 1.0 / it }
+                    ?: DEFAULT_FRAME_DT_SECONDS
             } else {
                 ((frameTimeNanos - lastFrameTimeNanos) / 1_000_000_000.0).coerceIn(0.001, 0.05)
             }

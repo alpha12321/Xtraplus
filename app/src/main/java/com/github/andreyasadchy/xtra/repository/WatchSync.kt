@@ -29,17 +29,19 @@ object WatchSync {
     fun positions(c: Context): List<VideoPosition>? = synchronized(lock) {
         val id = user(c) ?: return null
         if (!store(c,id).contains("data")) return null
-        local(c,id).filterValues { it.ms >= 0 }.map { VideoPosition(it.key, it.value.ms) }
+        local(c,id).filterValues { it.ms >= 0 }.entries.sortedByDescending { it.value.time }
+            .map { VideoPosition(it.key, it.value.ms) }
     }
 
-    fun save(c: Context, item: VideoPosition?): Boolean {
+    fun save(c: Context, item: VideoPosition?, removeId: Long? = null): Boolean {
         val id = user(c) ?: return false
         synchronized(lock) {
             val prefs = store(c,id)
             if (!prefs.contains("data")) return false
             val rows = local(c,id)
             val now = System.currentTimeMillis()
-            if (item == null) rows.keys.toList().forEach { rows[it] = Mark(now,-1) }
+            if (removeId != null) rows[removeId] = Mark(now, -1)
+            else if (item == null) rows.keys.toList().forEach { rows[it] = Mark(now,-1) }
             else rows[item.id] = Mark(now,item.position.coerceAtLeast(0))
             prefs.edit().putString("data",ResumeFile.encode(id,rows)).apply()
             signal()

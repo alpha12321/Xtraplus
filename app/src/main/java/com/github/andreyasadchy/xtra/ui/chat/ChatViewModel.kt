@@ -213,11 +213,12 @@ class ChatViewModel(
         }
     }
 
-    fun startReplay(channelId: String?, channelLogin: String?, chatUrl: String? = null, videoId: String? = null, createdAt: String?, startTime: Int = 0, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?) {
+    fun startReplay(channelId: String?, channelLogin: String?, chatUrl: String? = null, videoId: String? = null, createdAt: String?, startTime: Int = 0, playerReady: Boolean, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?) {
         if (chatReplayManager == null && chatReplayManagerLocal == null) {
             messageLimit = applicationContext.prefs().getInt(C.CHAT_LIMIT, 600)
             startReplayChat(videoId, createdAt, startTime, chatUrl, getCurrentPosition, getCurrentSpeed, channelId, channelLogin)
             if (videoId != null) {
+                if (playerReady) chatReplayManager?.start()
                 loadEmotes(channelId, channelLogin)
             }
         }
@@ -229,9 +230,17 @@ class ChatViewModel(
         }
     }
 
-    fun resumeReplay(channelId: String?, channelLogin: String?, chatUrl: String?, videoId: String?, createdAt: String?, startTime: Int, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?) {
+    fun ensureReplayRunning() = chatReplayManager?.ensureRunning()
+
+    fun recoverReplay() = chatReplayManager?.recover()
+
+    fun resumeReplay(channelId: String?, channelLogin: String?, chatUrl: String?, videoId: String?, createdAt: String?, startTime: Int, playerReady: Boolean, getCurrentPosition: () -> Long?, getCurrentSpeed: () -> Float?) {
         if (chatReplayManager?.isActive == false || chatReplayManagerLocal?.isActive == false) {
             startReplayChat(videoId, createdAt, startTime, chatUrl, getCurrentPosition, getCurrentSpeed, channelId, channelLogin)
+            // When the player is not ready, it starts the chat itself once loaded.
+            if (playerReady || chatReplayManagerLocal?.isActive == true) startReplayChatLoad()
+        } else if (playerReady) {
+            chatReplayManager?.start()
         }
     }
 

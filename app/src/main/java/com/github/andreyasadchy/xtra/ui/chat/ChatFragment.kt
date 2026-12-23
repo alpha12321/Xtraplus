@@ -770,6 +770,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                             channelLogin = channelLogin,
                             chatUrl = chatUrl,
                             createdAt = args.getString(KEY_CREATED_AT),
+                            playerReady = (parentFragment as PlayerFragment).isReplayReady(),
                             getCurrentPosition = (parentFragment as PlayerFragment)::getCurrentPosition,
                             getCurrentSpeed = (parentFragment as PlayerFragment)::getCurrentSpeed
                         )
@@ -817,12 +818,18 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                         videoId = videoId,
                         createdAt = args.getString(KEY_CREATED_AT),
                         startTime = startTime,
+                        playerReady = (parentFragment as PlayerFragment).isReplayReady(),
                         getCurrentPosition = (parentFragment as PlayerFragment)::getCurrentPosition,
                         getCurrentSpeed = (parentFragment as PlayerFragment)::getCurrentSpeed
                     )
                 }
             }
         }
+    }
+
+    fun recoverAfterMotionChange() {
+        applyChatMotion()
+        if (isResumed && !requireArguments().getBoolean(KEY_IS_LIVE)) viewModel.ensureReplayRunning()
     }
 
     fun applyChatMotion() {
@@ -850,6 +857,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                 videoId = args.getString(KEY_VIDEO_ID),
                 createdAt = args.getString(KEY_CREATED_AT),
                 startTime = args.getInt(KEY_START_TIME),
+                playerReady = (parentFragment as PlayerFragment).isReplayReady(),
                 getCurrentPosition = (parentFragment as PlayerFragment)::getCurrentPosition,
                 getCurrentSpeed = (parentFragment as PlayerFragment)::getCurrentSpeed
             )
@@ -1083,7 +1091,14 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         // On-device translation removed in FOSS build
     }
 
+    private var replayOffline = false
+    override fun onNetworkLost() { replayOffline = true }
+
     override fun onNetworkRestored() {
+        if (replayOffline && isResumed) {
+            replayOffline = false
+            viewModel.recoverReplay()
+        }
         if (isResumed) {
             val args = requireArguments()
             val channelId = args.getString(KEY_CHANNEL_ID)
@@ -1098,6 +1113,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                     videoId = args.getString(KEY_VIDEO_ID),
                     createdAt = args.getString(KEY_CREATED_AT),
                     startTime = args.getInt(KEY_START_TIME),
+                    playerReady = (parentFragment as PlayerFragment).isReplayReady(),
                     getCurrentPosition = (parentFragment as PlayerFragment)::getCurrentPosition,
                     getCurrentSpeed = (parentFragment as PlayerFragment)::getCurrentSpeed
                 )

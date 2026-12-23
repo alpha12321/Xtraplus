@@ -1,0 +1,4 @@
+- Landscape chat automatically fits beside a 16:9 video where space permits. Auto uses at most 24% of the available width.
+- Adjust Landscape chat width in Chat settings. Slide all the way left to restore Auto.
+- Update prompts show installed and available versions, download size, publication date, source and release notes when available.
+- Preview the prompt in Update settings.

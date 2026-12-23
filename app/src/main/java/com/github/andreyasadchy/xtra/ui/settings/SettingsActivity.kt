@@ -1,5 +1,8 @@
 package com.github.andreyasadchy.xtra.ui.settings
 
+import com.github.andreyasadchy.xtra.ui.player.boundedChatPercent
+import com.github.andreyasadchy.xtra.ui.player.chatWidthChoices
+import com.github.andreyasadchy.xtra.util.UpdateDetails
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.admin.DeviceAdminReceiver
@@ -532,8 +535,8 @@ class SettingsActivity : AppCompatActivity() {
                             }
                             requireActivity().getAlertDialogBuilder()
                                 .setTitle(getString(R.string.update_available))
-                                .setMessage(getString(R.string.update_message))
-                                .setPositiveButton(getString(R.string.yes)) { _, _ ->
+                                .setMessage(viewModel.updateDetails?.message(requireContext(), viewModel.updateSize) ?: getString(R.string.update_message))
+                                .setPositiveButton(getString(R.string.download)) { _, _ ->
                                     if (requireContext().prefs().getBoolean(C.UPDATE_USE_BROWSER, false)) {
                                         try {
                                             val intent = Intent(Intent.ACTION_VIEW, it.toUri()).apply {
@@ -573,7 +576,7 @@ class SettingsActivity : AppCompatActivity() {
                                         updateDownloadDialog = dialog
                                     }
                                 }
-                                .setNegativeButton(getString(R.string.no), null)
+                                .setNegativeButton(getString(R.string.update_later), null)
                                 .show()
                         } else {
                             Toast.makeText(requireContext(), R.string.no_updates_found, Toast.LENGTH_LONG).show()
@@ -745,7 +748,7 @@ class SettingsActivity : AppCompatActivity() {
                     SettingsDragListItem(
                         key = split[0],
                         text = when (split[0]) {
-                            "0" -> getString(R.string.games)
+                            "0" -> getString(R.string.continue_vods)
                             "1" -> getString(R.string.live)
                             "2" -> getString(R.string.videos)
                             "3" -> getString(R.string.channels)
@@ -962,13 +965,19 @@ class SettingsActivity : AppCompatActivity() {
                     setEntryValues(R.array.imageLibraryValuesNoWebp)
                 }
             }
-            findPreference<SeekBarPreference>("chatWidth")?.apply {
+            findPreference<SeekBarPreference>(C.LANDSCAPE_CHAT_PERCENT)?.apply {
+                val prefs = requireContext().prefs()
+                fun label(percent: Int) = if (percent == 0) getString(R.string.chat_auto_width) else "$percent%"
+                // The slider indexes Auto, 18%, 19%, …, 35%. Store the actual percentage.
+                max = chatWidthChoices.lastIndex
+                val current = boundedChatPercent(prefs.getInt(C.LANDSCAPE_CHAT_PERCENT, 0))
+                value = chatWidthChoices.indexOf(current)
+                summary = label(current)
                 setOnPreferenceChangeListener { _, newValue ->
+                    val percent = chatWidthChoices[newValue as Int]
+                    prefs.edit { putInt(C.LANDSCAPE_CHAT_PERCENT, percent) }
                     (requireActivity() as? SettingsActivity)?.setResult()
-                    val width = resources.displayMetrics.widthPixels
-                    val height = resources.displayMetrics.heightPixels
-                    val chatWidth = ((if (height > width) height else width) * (newValue as Int / 100f)).toInt()
-                    requireContext().prefs().edit { putInt(C.LANDSCAPE_CHAT_WIDTH, chatWidth) }
+                    summary = label(percent)
                     true
                 }
             }
@@ -1053,6 +1062,38 @@ class SettingsActivity : AppCompatActivity() {
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.player_preferences, rootKey)
+            val presets = com.github.andreyasadchy.xtra.ui.player.SpeedSteps
+            val initialSpeed = findPreference<ListPreference>("speed_default")
+            fun updateOptions(steps: List<Float>) {
+                initialSpeed?.apply {
+                    val options = listOf("last") + steps.map { it.toString() }
+                    entries = (listOf(getString(R.string.speed_last)) + steps.map {
+                        it.toString().removeSuffix(".0") + "×"
+                    }).toTypedArray()
+                    entryValues = options.toTypedArray()
+                    if (value == null || !options.contains(value.orEmpty())) value = "last"
+                }
+            }
+            findPreference<EditTextPreference>(C.PLAYER_SPEED_LIST)?.apply {
+                val current = presets.read(requireContext().prefs())
+                updateOptions(current)
+                summary = current.joinToString(" · ") + "\n" + getString(R.string.speed_help)
+                setOnBindEditTextListener { editor ->
+                    editor.setSingleLine(false)
+                    editor.hint = presets.defaults
+                }
+                setOnPreferenceChangeListener { _, next ->
+                    val steps = presets.parse(next.toString())
+                    if (steps == null) {
+                        Toast.makeText(requireContext(), R.string.speed_help, Toast.LENGTH_LONG).show()
+                        false
+                    } else {
+                        summary = steps.joinToString(" · ") + "\n" + getString(R.string.speed_help)
+                        updateOptions(steps)
+                        true
+                    }
+                }
+            }
             syncSummary()
             findPreference<Preference>("watch_sync")?.setOnPreferenceClickListener {
                 chooseSync()
@@ -1429,6 +1470,17 @@ class SettingsActivity : AppCompatActivity() {
     class UpdateSettingsFragment : MaterialPreferenceFragment() {
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.update_preferences, rootKey)
+            findPreference<Preference>("update_preview")?.setOnPreferenceClickListener {
+                val sample = UpdateDetails(com.github.andreyasadchy.xtra.BuildConfig.VERSION_NAME,
+                    "2026-12-23", getString(R.string.update_sample), true)
+                val size = java.io.File(requireContext().applicationInfo.sourceDir).length()
+                requireActivity().getAlertDialogBuilder()
+                    .setTitle(R.string.update_preview)
+                    .setMessage(sample.message(requireContext(), size, "2.63.9"))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                true
+            }
             findPreference<SwitchPreferenceCompat>("update_check_enabled")?.setOnPreferenceChangeListener { _, newValue ->
                 if (Build.VERSION.SDK_INT == Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
                     newValue == true &&

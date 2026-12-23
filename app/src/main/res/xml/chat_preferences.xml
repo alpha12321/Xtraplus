@@ -126,12 +126,13 @@
         app:useSimpleSummaryProvider="true" />
 
     <SeekBarPreference
-        android:defaultValue="30"
-        android:key="chatWidth"
-        android:max="100"
+        android:defaultValue="0"
+        android:key="landscape_chat_percent"
+        android:persistent="false"
+        android:max="18"
         android:title="@string/landscape_chat_width"
         app:iconSpaceReserved="false"
-        app:showSeekBarValue="true"
+        app:showSeekBarValue="false"
         app:singleLineTitle="false" />
 
     <SeekBarPreference

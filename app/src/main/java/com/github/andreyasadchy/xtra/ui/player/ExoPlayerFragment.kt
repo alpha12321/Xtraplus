@@ -345,6 +345,8 @@ class ExoPlayerFragment : PlayerFragment() {
 
     override fun getCurrentPosition() = playbackService?.player?.currentPosition
 
+    override fun isReplayReady() = super.isReplayReady() || playbackService?.player?.currentTracks?.isEmpty == false
+
     override fun getCurrentSpeed() = playbackService?.player?.playbackParameters?.speed
 
     override fun getCurrentVolume(): Float? {
@@ -535,6 +537,7 @@ class ExoPlayerFragment : PlayerFragment() {
     }
 
     override fun changeQuality(selectedQuality: VideoQuality?) {
+        cancelQualityRecovery()
         playbackService?.changeQuality(selectedQuality)
     }
 
@@ -593,6 +596,7 @@ class ExoPlayerFragment : PlayerFragment() {
 
     override fun onNetworkRestored() {
         if (isResumed) {
+            recoverQuality()
             if (playbackService?.type == BasePlaybackService.STREAM) {
                 restartPlayer()
             } else {
@@ -602,6 +606,16 @@ class ExoPlayerFragment : PlayerFragment() {
     }
 
     override fun onNetworkLost() {
+        rememberQuality()
+        val service = playbackService
+        if (service?.qualities?.any { it.name == VideoQuality.AUTO_QUALITY } == true &&
+            service.quality?.name !in listOf(VideoQuality.AUDIO_ONLY_QUALITY, VideoQuality.CHAT_ONLY_QUALITY) &&
+            requireContext().prefs().getBoolean("return_quality", true)) {
+            service.player?.let { exo ->
+                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_VIDEO).build()
+            }
+        }
         if (playbackService?.type != BasePlaybackService.STREAM && isResumed) {
             playbackService?.stop()
         }

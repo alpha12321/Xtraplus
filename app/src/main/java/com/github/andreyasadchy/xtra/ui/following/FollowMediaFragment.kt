@@ -20,7 +20,7 @@ import com.github.andreyasadchy.xtra.ui.common.FragmentHost
 import com.github.andreyasadchy.xtra.ui.common.Scrollable
 import com.github.andreyasadchy.xtra.ui.common.Sortable
 import com.github.andreyasadchy.xtra.ui.following.channels.FollowedChannelsFragment
-import com.github.andreyasadchy.xtra.ui.following.games.FollowedGamesFragment
+import com.github.andreyasadchy.xtra.ui.following.videos.ContinueVodsFragment
 import com.github.andreyasadchy.xtra.ui.following.streams.FollowedStreamsFragment
 import com.github.andreyasadchy.xtra.ui.following.videos.FollowedVideosFragment
 import com.github.andreyasadchy.xtra.ui.login.LoginActivity
@@ -121,7 +121,7 @@ class FollowMediaFragment : Fragment(), Scrollable, FragmentHost {
             (spinner.editText as? MaterialAutoCompleteTextView)?.apply {
                 setSimpleItems(tabs.map {
                     when (it) {
-                        "0" -> getString(R.string.games)
+                        "0" -> getString(R.string.continue_vods)
                         "1" -> getString(R.string.live)
                         "2" -> getString(R.string.videos)
                         "3" -> getString(R.string.channels)
@@ -182,7 +182,7 @@ class FollowMediaFragment : Fragment(), Scrollable, FragmentHost {
 
     private fun onSpinnerItemSelected(tabs: List<String>, position: Int): Fragment {
         return when (tabs.getOrNull(position)) {
-            "0" -> FollowedGamesFragment()
+            "0" -> ContinueVodsFragment()
             "1" -> FollowedStreamsFragment()
             "2" -> FollowedVideosFragment()
             "3" -> FollowedChannelsFragment()

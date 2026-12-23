@@ -1,6 +1,15 @@
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <EditTextPreference android:key="player_speed_list" android:defaultValue="1, 1.25, 1.5, 2" android:title="@string/choose_speeds"
+        app:iconSpaceReserved="false" />
+    <ListPreference android:key="speed_default" android:title="@string/speed_start"
+        android:defaultValue="last" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+    <SwitchPreferenceCompat android:key="hold_boost" android:title="@string/hold_boost"
+        android:defaultValue="true" app:iconSpaceReserved="false" />
+    <SwitchPreferenceCompat android:key="return_quality" android:title="@string/return_quality"
+        android:defaultValue="true" app:iconSpaceReserved="false" />
+
     <SwitchPreferenceCompat
         android:defaultValue="true"
         android:key="player_disable_background_video"

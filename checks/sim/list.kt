@@ -7,6 +7,7 @@ class RecyclerView {
  var listener:OnScrollListener?=null
  fun addOnScrollListener(l:OnScrollListener){listener=l}
  fun removeOnScrollListener(l:OnScrollListener){listener=null}
+ val display=this;val refreshRate=60f
  val resources=this;val displayMetrics=this;val density=3f
  val adapter=this;val itemCount=20;val height=1200;val isAttachedToWindow=true
  var itemAnimator:ChatItemAnimator?=null

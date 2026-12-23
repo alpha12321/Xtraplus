@@ -1,5 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.settings
 
+import com.github.andreyasadchy.xtra.util.UpdateDetails
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
@@ -77,6 +78,7 @@ class SettingsViewModel(
 ) : ViewModel() {
 
     val updateUrl = MutableSharedFlow<String?>()
+    var updateDetails: UpdateDetails? = null
     var updateSize: Long? = null
     var updateJob: Job? = null
     val updateProgress = MutableSharedFlow<Int>()
@@ -327,6 +329,7 @@ class SettingsViewModel(
                                 (asset["updated_at"]?.jsonPrimitive?.contentOrNull?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() } ?: 0L) > lastChecked
                         }
                     }?.jsonObject?.let { asset ->
+                        updateDetails = UpdateDetails.from(response, asset, official)
                         updateSize = asset["size"]?.jsonPrimitive?.longOrNull
                         asset["browser_download_url"]?.jsonPrimitive?.contentOrNull
                     }

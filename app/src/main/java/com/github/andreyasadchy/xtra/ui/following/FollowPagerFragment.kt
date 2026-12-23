@@ -165,7 +165,7 @@ class FollowPagerFragment : Fragment(), Scrollable, FragmentHost {
             viewPager.reduceDragSensitivity()
             TabLayoutMediator(tabLayout, viewPager) { tab, position ->
                 tab.text = when (tabs.getOrNull(position)) {
-                    "0" -> getString(R.string.games)
+                    "0" -> getString(R.string.continue_vods)
                     "1" -> getString(R.string.live)
                     "2" -> getString(R.string.videos)
                     "3" -> getString(R.string.channels)

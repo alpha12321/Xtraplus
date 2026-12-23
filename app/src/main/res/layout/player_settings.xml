@@ -42,6 +42,26 @@
             tools:visibility="visible" />
 
         <TextView
+            android:id="@+id/menuChatWidth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="2dp"
+            android:background="@drawable/bg_settings_item_card"
+            android:drawablePadding="14dp"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="13dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="13dp"
+            android:textAppearance="?attr/textAppearanceBodyLarge"
+            android:textSize="15sp"
+            android:visibility="gone"
+            app:drawableStartCompat="@drawable/ic_modern_tune"
+            app:drawableTint="?attr/colorControlNormal"
+            tools:text="@string/landscape_chat_width"
+            tools:visibility="visible" />
+
+        <TextView
             android:id="@+id/menuTwitchVod"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

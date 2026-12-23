@@ -59,6 +59,24 @@ class PlayerSettingsDialog : BottomSheetDialogFragment() {
         with(binding) {
             if (type != BasePlaybackService.CLIP && !requireContext().prefs().getBoolean(C.CHAT_DISABLE, false)) {
                 val prefs = requireContext().prefs()
+                val width = boundedChatPercent(prefs.getInt(C.LANDSCAPE_CHAT_PERCENT, 0))
+                val widths = chatWidthChoices.map { if (it == 0) getString(R.string.auto) else "$it%" }.toTypedArray()
+                val widthIndex = chatWidthChoices.indexOf(width)
+                menuChatWidth.visibility = View.VISIBLE
+                menuChatWidth.text = getString(R.string.landscape_chat_width) + " · " + widths[widthIndex]
+                menuChatWidth.setOnClickListener {
+                    val player = parentFragment as? PlayerFragment ?: return@setOnClickListener
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.landscape_chat_width)
+                        .setSingleChoiceItems(widths, widthIndex) { dialog, index ->
+                            prefs.edit { putInt(C.LANDSCAPE_CHAT_PERCENT, chatWidthChoices[index]) }
+                            player.applyLandscapeChatWidth()
+                            dialog.dismiss()
+                            dismissAllowingStateLoss()
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show().also { picker = it }
+                }
                 val values = resources.getStringArray(R.array.chatMotionValues)
                 val labels = resources.getStringArray(R.array.chatMotionLabels)
                 val selected = values.indexOf(prefs.getString(C.CHAT_MOTION_MODE, "adaptive") ?: "adaptive").coerceAtLeast(0)
@@ -81,7 +99,7 @@ class PlayerSettingsDialog : BottomSheetDialogFragment() {
             if (type != BasePlaybackService.STREAM && requireContext().prefs().getBoolean(C.PLAYER_MENU_SPEED, false)) {
                 menuSpeed.visibility = View.VISIBLE
                 menuSpeed.setOnClickListener {
-                    (parentFragment as? PlayerFragment)?.showSpeedDialog()
+                    (parentFragment as? PlayerFragment)?.cycleSpeed()
                     dismiss()
                 }
                 setSpeed(arguments.getString(SPEED))

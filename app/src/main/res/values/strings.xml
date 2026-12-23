@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Xtra+</string>
-    <string name="app_version_label" translatable="false">v2.63.4</string>
+    <string name="app_version_label" translatable="false">v2.63.10</string>
+    <string name="chat_auto_width">Auto · fits a 16:9 video where possible</string>
+    <string name="update_versions">Installed %1$s → %2$s</string>
+    <string name="custom_update_source">Custom update source</string>
+    <string name="update_changes">What’s new</string>
+    <string name="no_update_notes">No release notes supplied.</string>
+    <string name="update_later">Later</string>
+    <string name="update_preview">Preview update prompt</string>
+    <string name="update_sample">• Removed VODs stay removed while they are still playing.\n• Replay chat opens at your saved position.</string>
     <string name="notification_downloads_channel_id" translatable="false">xtra_downloads_channel</string>
     <string name="notification_live_channel_id" translatable="false">xtra_live_channel</string>
     <string name="notification_playback_channel_id" translatable="false">xtra_playback_channel</string>
@@ -606,4 +614,26 @@
     <string name="motion_collapse">Hide options  ▴</string>
     <string name="motion_expand">Show options  ▾</string>
     <string name="open_twitch_vod">Open in Twitch</string>
+    <string name="continue_vods">Continue VODs</string>
+    <string name="resume_empty">No unfinished VODs yet. Watch part of a video and return here to continue.</string>
+    <string name="resume_disabled">Enable saving video positions in Player settings to continue watching here.</string>
+    <string name="resume_more">Load more</string>
+    <string name="resume_failed">Some videos could not be loaded.</string>
+    <string name="resume_retry">Retry</string>
+    <string name="resume_loading">Checking saved videos…</string>
+    <string name="resume_older">Check older videos for more saved progress.</string>
+    <string name="resume_remove">Remove from Continue VODs</string>
+    <string name="resume_clear">Clear all</string>
+    <string name="resume_remove_prompt">Reset saved progress for “%1$s”? This also applies to linked Xtra+ progress.</string>
+    <string name="resume_clear_title">Clear all VOD progress?</string>
+    <string name="resume_clear_prompt">This resets every saved VOD position, including finished videos and videos outside this page. Linked Xtra+ progress will also be cleared. Bookmarks and downloads stay intact.</string>
+    <string name="resume_confirm_remove">Remove</string>
+    <string name="vod_left">%1$s left</string>
+    <string name="choose_speeds">Speed button presets</string>
+    <string name="speed_start">Default playback speed</string>
+    <string name="speed_last">Last used</string>
+    <string name="speed_help">Tap to cycle. Hold and slide to highlight a speed, then release to select. Enter 2–12 distinct speeds from 0.25 to 3 separated by commas. Use a decimal point.</string>
+    <string name="hold_boost">Hold video for temporary 2× speed</string>
+    <string name="return_quality">Restore quality after reconnecting</string>
+    <string name="divider_help">Drag to resize landscape chat</string>
 </resources>
