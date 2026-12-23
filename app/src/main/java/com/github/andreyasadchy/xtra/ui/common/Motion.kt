@@ -32,18 +32,13 @@ class PanelMotion(private val view: View) {
     private val scaleY = axis(DynamicAnimation.SCALE_Y, 1f)
     private val axes = listOf(x, y, scaleX, scaleY)
     private var onArrive: (() -> Unit)? = null
-    // Off unless enabled with: adb shell setprop log.tag.XtraMotion DEBUG
-    private val trace = android.util.Log.isLoggable("XtraMotion", android.util.Log.DEBUG)
 
     val isRunning get() = axes.any { it.animation.isRunning }
 
     private fun axis(property: DynamicAnimation.ViewProperty, rest: Float) = Axis(
         SpringAnimation(view, property).apply {
             spring = SpringForce(rest).setDampingRatio(0.9f).setStiffness(700f)
-            addUpdateListener { _, _, _ ->
-                if (trace) log("at")
-                checkArrival()
-            }
+            addUpdateListener { _, _, _ -> checkArrival() }
         }, rest)
 
     /** [onArrive] runs once, as soon as the panel is visually in place. It does not run after [cancel]. */
@@ -54,7 +49,6 @@ class PanelMotion(private val view: View) {
         scaleX.target = toScaleX
         scaleY.target = toScaleY
         this.onArrive = onArrive
-        if (trace) log("to ${toX.toInt()},${toY.toInt()},$toScaleX speed ${velocityX?.toInt()},${velocityY?.toInt()} from")
         if (!motionEnabled(view.context)) {
             finish()
             return
@@ -63,10 +57,6 @@ class PanelMotion(private val view: View) {
         launch(y, velocityY)
         launch(scaleX, null)
         launch(scaleY, null)
-    }
-
-    private fun log(event: String) {
-        android.util.Log.println(android.util.Log.DEBUG, "XtraMotion", "$event x=${view.translationX.toInt()} y=${view.translationY.toInt()} scale=${"%.3f".format(java.util.Locale.ROOT, view.scaleX)} size=${view.width}x${view.height}")
     }
 
     private fun launch(axis: Axis, velocity: Float?) {
@@ -84,18 +74,12 @@ class PanelMotion(private val view: View) {
         if (abs(view.translationX - x.target) < 5f * density && abs(view.translationY - y.target) < 5f * density &&
             abs(view.scaleX - scaleX.target) < 0.008f && abs(view.scaleY - scaleY.target) < 0.008f) {
             onArrive = null
-            if (trace) log("arrived")
             done()
         }
     }
 
-    fun note(text: () -> String) {
-        if (trace) log(text())
-    }
-
     /** Stop where the panel is now. */
     fun cancel() {
-        if (trace && isRunning) log("caught")
         onArrive = null
         axes.forEach { it.animation.cancel() }
     }

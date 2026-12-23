@@ -23,6 +23,7 @@ An unofficial Twitch app for Android with smoother chat, better VOD controls and
 
 ### App
 - **Refreshed design:** updated player, channel pages, menus and settings.
+- **Spring animations:** the mini player follows your swipe, and pages, thumbnails and buttons move naturally.
 - **Update checks:** the app tells you when a new version is out.
 - **Installs next to Xtra:** it has its own app ID, so it won't replace the original.
 - **No Google ML Kit:** on-device chat translation is removed, which keeps the APK smaller.
