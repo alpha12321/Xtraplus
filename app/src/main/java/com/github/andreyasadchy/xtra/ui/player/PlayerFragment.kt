@@ -126,6 +126,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     private var isAnimating = false
     private var isClosing = false
     private var panel: PanelMotion? = null
+    private var minimizeWhenShown = false
     private var backTarget: MiniPlace? = null
 
     private class MiniPlace(val x: Float, val y: Float, val scaleX: Float, val scaleY: Float)
@@ -373,6 +374,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         isAnimating = false
         isClosing = false
         panel = PanelMotion(binding.slidingLayout)
+        if (minimizeWhenShown) {
+            minimizeWhenShown = false
+            view.post { if (_binding != null) minimize(null) }
+        }
         with(binding) {
             viewLifecycleOwner.lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -2278,7 +2283,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     fun reconnect() = chatFragment?.reconnect()
 
-    fun secondViewIsHidden() = !binding.chatLayout.isVisible && isMaximized
+    fun secondViewIsHidden() = _binding?.chatLayout?.isVisible == false && isMaximized
 
     fun canEnterPictureInPicture(): Boolean {
         val quality = playbackService?.quality
@@ -2473,7 +2478,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
-    fun minimize() = minimize(null)
+    fun minimize() {
+        // A link can ask for this while a restored player has no view yet.
+        if (_binding == null) minimizeWhenShown = true else minimize(null)
+    }
 
     private fun minimize(velocity: Float?) {
         gestures?.cancel()
