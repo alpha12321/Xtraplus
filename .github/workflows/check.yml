@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      CHANNELS: xqc hasanabi summit1g
+      CHANNELS: xqc hasanabi summit1g jynxzi loltyler1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

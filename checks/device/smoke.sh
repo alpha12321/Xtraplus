@@ -15,8 +15,9 @@ thumb; sleep 15; alive live; kick live
 for c in $CHANNELS; do
   adb shell am force-stop $P; adb logcat -c -b main; adb shell am start -a android.intent.action.VIEW -d "https://www.twitch.tv/$c/videos" $P >/dev/null; sleep 14
   taptext Videos; sleep 7; [ -z "$(at thumbnail)" ] && say "$c page: $(texts | grep -oE ' text="[^"]+"' | cut -c1-40 | head -9 | tr "\n" " ")"; thumb; sleep 18
-  read x y l r v < <(at progressBar); say "$c VOD bar: ${x:-none} width $l-$r shown=$v"; alive "$c VOD"; [ -z "$x" ] && continue
-  read px py a b v < <(at playerLayout); adb shell input tap $px $((py-90)); sleep 1; adb exec-out screencap -p > s.png; say "$c red pixels on seek bar: $(python3 checks/device/red.py s.png)"
+  for i in 1 2 3 4; do read px py a b v < <(at playerLayout); [ -n "$px" ] && adb shell input tap $px $((py-90)); sleep 1; read x y l r v < <(at progressBar); [ "$v" = 1 ] && break; done
+  say "$c player: ${px:-none} $py; views: $(adb shell dumpsys activity top | grep -c MutedTimeBar)"; say "$c VOD bar: ${x:-none} width $l-$r shown=$v"; alive "$c VOD"; [ -z "$x" ] && continue
+  adb exec-out screencap -p > s.png; say "$c red pixels on seek bar: $(python3 checks/device/red.py s.png)"
   for f in 30 60 45 80; do adb shell input tap $px $((py-90)); sleep 1; read q w a b v < <(at progressBar); [ "$v" = 1 ] || adb shell input tap $px $((py-90)); adb shell input swipe $((l+(r-l)*20/100)) $y $((l+(r-l)*f/100)) $y 400; sleep 5; done; alive "$c after 4 seeks"
   [ -z "$done" ] && { kick VOD; done=1; }
 done
