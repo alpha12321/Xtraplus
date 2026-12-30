@@ -13,8 +13,8 @@ adb install -r apk/*.apk; adb shell pm grant $P android.permission.POST_NOTIFICA
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 15; alive home
 thumb; sleep 15; alive live; kick live
 for c in $CHANNELS; do
-  adb shell am force-stop $P; adb shell am start -a android.intent.action.VIEW -d "https://www.twitch.tv/$c/videos" $P >/dev/null; sleep 14
-  taptext Videos; sleep 7; thumb; sleep 18
+  adb shell am force-stop $P; adb logcat -c -b main; adb shell am start -a android.intent.action.VIEW -d "https://www.twitch.tv/$c/videos" $P >/dev/null; sleep 14
+  taptext Videos; sleep 7; [ -z "$(at thumbnail)" ] && say "$c page: $(texts | grep -oE ' text="[^"]+"' | cut -c1-40 | head -9 | tr "\n" " ")"; thumb; sleep 18
   read x y l r v < <(at progressBar); say "$c VOD bar: ${x:-none} width $l-$r shown=$v"; alive "$c VOD"; [ -z "$x" ] && continue
   read px py a b v < <(at playerLayout); adb shell input tap $px $((py-90)); sleep 1; adb exec-out screencap -p > s.png; say "$c red pixels on seek bar: $(python3 checks/device/red.py s.png)"
   for f in 30 60 45 80; do adb shell input tap $px $((py-90)); sleep 1; read q w a b v < <(at progressBar); [ "$v" = 1 ] || adb shell input tap $px $((py-90)); adb shell input swipe $((l+(r-l)*20/100)) $y $((l+(r-l)*f/100)) $y 400; sleep 5; done; alive "$c after 4 seeks"
