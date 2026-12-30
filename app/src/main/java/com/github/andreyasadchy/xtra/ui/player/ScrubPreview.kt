@@ -4,7 +4,6 @@ import android.graphics.drawable.GradientDrawable
 import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.TextureView
-import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.media3.common.C
@@ -18,7 +17,7 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.hls.HlsMediaSource
 
 @androidx.annotation.OptIn(UnstableApi::class)
-internal class ScrubPreview(private val host: FrameLayout, private val bar: View) {
+internal class ScrubPreview(private val host: FrameLayout, private val bar: MutedTimeBar) {
     private val d = host.resources.displayMetrics.density
     private fun dp(n: Int) = (n*d).toInt()
     private val surface = TextureView(host.context)
@@ -94,7 +93,8 @@ internal class ScrubPreview(private val host: FrameLayout, private val bar: View
     fun move(position: Long) {
         if (card.parent == null) return
         target = position.coerceIn(0L,duration-1)
-        time.text = DateUtils.formatElapsedTime(target/1000)
+        val label = DateUtils.formatElapsedTime(target/1000)
+        time.text = if (bar.isMutedAt(target)) host.context.getString(com.github.andreyasadchy.xtra.R.string.muted_at, label) else label
         val width = card.layoutParams.width
         val center = rail[0]-base[0]+bar.width*(target.toFloat()/duration)
         card.x = (center-width/2f).coerceIn(0f,(host.width-width).coerceAtLeast(0).toFloat())

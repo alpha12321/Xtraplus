@@ -92,6 +92,13 @@
 
     <SwitchPreferenceCompat
         android:defaultValue="true"
+        android:key="player_kick"
+        android:title="@string/kick_watch"
+        android:icon="@drawable/ic_swap_source"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
         android:key="player_restart"
         android:title="@string/restart_player"
         android:icon="@drawable/baseline_replay_black_24"

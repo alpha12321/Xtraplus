@@ -309,6 +309,8 @@ class MediaPlayerFragment : PlayerFragment() {
 
     override fun getTotalDuration() = playbackService?.player?.duration?.toLong()
 
+    override fun isPlaying() = runCatching { playbackService?.player?.isPlaying == true }.getOrDefault(false)
+
     override fun playPause() {
         playbackService?.player?.let { player ->
             if (player.isPlaying) {

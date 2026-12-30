@@ -96,6 +96,7 @@ class MediaPlayerService : BasePlaybackService() {
     var resumeSeekPending = false
     var startPlayer = true
     private var customProxyList: List<CustomProxy>? = null
+    private val proxyHealth by lazy { ProxyHealth(this) }
     private var streamProxyList: List<StreamProxy>? = null
     private var backupQualities: List<String>? = null
     private var created = false
@@ -534,6 +535,7 @@ class MediaPlayerService : BasePlaybackService() {
             } else null
             if (restart || qualities.isNullOrEmpty()) {
                 val proxyUrl = if (useCustomProxy) {
+                    currentCustomProxy = proxyHealth.next(customProxyList, currentCustomProxy)
                     customProxyList?.getOrNull(currentCustomProxy)?.let { proxy ->
                         proxy.url?.let { proxyUrl ->
                             (proxyUrl.toUri().takeIf { it.host != null } ?: "https://$proxyUrl".toUri()).let { uri ->
@@ -798,15 +800,11 @@ class MediaPlayerService : BasePlaybackService() {
                                     serviceListener?.toast(R.string.stream_ended, Toast.LENGTH_LONG)
                                 }
                                 useCustomProxy && responseCode >= 400 -> {
-                                    val host = customProxyList?.getOrNull(currentCustomProxy)?.url?.let {
-                                        it.toUri().host ?: "https://$it".toUri().host
-                                    }
+                                    // Move on quietly. The next load skips proxies that failed recently.
+                                    proxyHealth.failed(customProxyList?.getOrNull(currentCustomProxy))
                                     currentCustomProxy += 1
-                                    if (host != null) {
-                                        serviceListener?.toast(getString(R.string.proxy_error, host), Toast.LENGTH_LONG)
-                                    }
                                     lifecycleScope.launch {
-                                        delay(1500.milliseconds)
+                                        delay(200.milliseconds)
                                         restartPlayer()
                                     }
                                 }

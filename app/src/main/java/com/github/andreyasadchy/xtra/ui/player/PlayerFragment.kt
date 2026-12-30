@@ -173,6 +173,88 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    private var kickPanel: KickPanel? = null
+    private var resumeAfterKick = false
+    private val kickBackCallback = object : androidx.activity.OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            if (kickPanel?.goBack() != true) closeKick(true)
+        }
+    }
+
+    private fun kickKey() = playbackService?.let { it.channelId ?: it.channelLogin }?.let { "kick_channel_$it" }
+
+    private fun openKick() {
+        val key = kickKey() ?: return
+        val channel = requireContext().prefs().getString(key, null)
+        if (channel == null) {
+            linkKick()
+            return
+        }
+        val service = playbackService ?: return
+        val live = service.type == BasePlaybackService.STREAM
+        val hint = if (live) null else {
+            val date = (service.videoCreatedAt ?: service.createdAt)?.let { Instant.parseOrNull(it)?.toEpochMilliseconds() }
+                ?.let { DateUtils.formatDateTime(requireContext(), it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL) }
+            date?.let { getString(R.string.kick_find, it, DateUtils.formatElapsedTime((getCurrentPosition() ?: 0L) / 1000)) }
+        }
+        kickPanel?.close()
+        val panel = KickPanel(if (live) binding.playerLayout else binding.slidingLayout, channel, live, hint, { closeKick(true) }, { linkKick() })
+        if (!panel.open()) {
+            android.widget.Toast.makeText(requireContext(), R.string.kick_unavailable, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (kickPanel == null) {
+            resumeAfterKick = isPlaying()
+            if (resumeAfterKick) playPause()
+            requireActivity().onBackPressedDispatcher.addCallback(this, kickBackCallback)
+        }
+        kickPanel = panel
+    }
+
+    /** Return to the Twitch picture. A live stream returns to the live edge. */
+    private fun closeKick(resume: Boolean) {
+        val panel = kickPanel ?: return
+        kickPanel = null
+        kickBackCallback.remove()
+        panel.close()
+        if (resume && resumeAfterKick && view != null) {
+            if (playbackService?.type == BasePlaybackService.STREAM) seekToLivePosition()
+            if (!isPlaying()) playPause()
+        }
+        resumeAfterKick = false
+    }
+
+    private fun linkKick() {
+        val key = kickKey() ?: return
+        val context = requireContext()
+        val space = (20 * resources.displayMetrics.density).toInt()
+        val input = android.widget.EditText(context).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setText(context.prefs().getString(key, null) ?: playbackService?.channelLogin)
+            setSelection(text.length)
+        }
+        val frame = android.widget.FrameLayout(context).apply {
+            setPadding(space, 0, space, 0)
+            addView(input)
+        }
+        context.getAlertDialogBuilder()
+            .setTitle(R.string.kick_link_title)
+            .setMessage(R.string.kick_link_message)
+            .setView(frame)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val channel = KickPanel.channelFrom(input.text.toString())
+                if (view == null) return@setPositiveButton
+                if (channel == null) {
+                    android.widget.Toast.makeText(context, R.string.kick_invalid, android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    context.prefs().edit { putString(key, channel) }
+                    openKick()
+                }
+            }
+            .show()
+    }
+
     private fun settleToTop(velocity: Float? = null) {
         panel?.animateTo(0f, 0f, 1f, 1f, velocityY = velocity) {
             if (view != null && isMaximized) enableBackground()
@@ -206,6 +288,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     open fun getCurrentVolume(): Float? = null
     open fun getTotalDuration(): Long? = null
     open fun playPause() {}
+    open fun isPlaying(): Boolean = false
     open fun rewind() {}
     open fun fastForward() {}
     open fun seek(position: Long) {}
@@ -1085,6 +1168,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             }
                         }
                     }
+                    setupKickButton()
                     if (requireContext().prefs().getBoolean(C.PLAYER_RESTART, true)) {
                         restart.visibility = View.VISIBLE
                         restart.setOnClickListener {
@@ -1125,6 +1209,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     )
                     updateViewerCount(playbackService?.viewerCount)
                 } else {
+                    if (playbackService?.type == BasePlaybackService.VIDEO) setupKickButton()
                     if (requireContext().prefs().getBoolean(C.PLAYER_SPEED_BUTTON, true)) {
                         speed.visibility = View.VISIBLE
                         speed.setOnClickListener {
@@ -2313,6 +2398,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
         with(binding) {
             if (isInPictureInPictureMode) {
+                closeKick(true)
                 if (panel?.isRunning == true) panel?.finish()
                 if (!isMaximized) {
                     isMaximized = true
@@ -2363,16 +2449,35 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         super.onPause()
     }
 
+    override fun onStart() {
+        super.onStart()
+        kickPanel?.resume()
+    }
+
     override fun onStop() {
         gestures?.cancel()
+        kickPanel?.pause()
         super.onStop()
         binding.playerControls.root.removeCallbacks(controllerHideAction)
+    }
+
+    private fun setupKickButton() {
+        if (!requireContext().prefs().getBoolean("player_kick", true) || kickKey() == null) return
+        with(binding.playerControls.kick) {
+            visibility = View.VISIBLE
+            setOnClickListener { openKick() }
+            setOnLongClickListener {
+                linkKick()
+                true
+            }
+        }
     }
 
     fun minimize() = minimize(null)
 
     private fun minimize(velocity: Float?) {
         gestures?.cancel()
+        closeKick(true)
         with(binding) {
             isMaximized = false
             if (playbackService?.type == BasePlaybackService.STREAM && chatFragment?.emoteMenuIsVisible() == true) {
@@ -2678,6 +2783,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     override fun onDestroyView() {
+        closeKick(false)
         panel?.cancel()
         panel = null
         scrubPreview?.close()

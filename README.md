@@ -10,6 +10,8 @@ An unofficial Twitch app for Android with smoother chat, better VOD controls and
 - **Speed tiles:** tap the speed button to cycle through your presets, or hold it and slide onto a tile. Choose your own presets in Settings → Player.
 - **Hold for 2x:** hold the video to speed up a VOD, then let go to return to normal.
 - **Scrub preview:** see the video as you drag the seek bar.
+- **Muted sections:** parts of a VOD that Twitch muted show in red on the seek bar.
+- **Swap to Kick:** link a streamer's Kick channel and switch over from the player.
 - **Quality recovery:** your chosen quality comes back after a network drop.
 
 ### VODs

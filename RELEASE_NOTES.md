@@ -1,3 +1,6 @@
+- Muted sections of VODs are marked red on the seek bar
+- Swap to a streamer's Kick channel and back
+- Streams start faster when a proxy is offline
 - New spring animations across the app
 - Mini player follows your swipe speed and can be caught mid-move
 - Swiping back moves the player smoothly into the mini player

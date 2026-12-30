@@ -105,6 +105,7 @@ class ExoPlayerFragment : PlayerFragment() {
                     }
                 }
                 val duration = playbackService?.player?.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET } ?: 0
+                updateMutedSections()
                 binding.playerControls.progressBar.setDuration(duration)
                 binding.playerControls.duration.text = DateUtils.formatElapsedTime(duration / 1000)
                 updateProgress()
@@ -154,6 +155,7 @@ class ExoPlayerFragment : PlayerFragment() {
             }
 
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                updateMutedSections()
                 val duration = playbackService?.player?.duration.takeIf { it != androidx.media3.common.C.TIME_UNSET } ?: 0
                 binding.playerControls.progressBar.setDuration(duration)
                 binding.playerControls.duration.text = DateUtils.formatElapsedTime(duration / 1000)
@@ -355,6 +357,15 @@ class ExoPlayerFragment : PlayerFragment() {
     }
 
     override fun getTotalDuration() = (playbackService?.player?.currentManifest as? HlsManifest)?.mediaPlaylist?.durationUs?.div(1000)
+
+    private fun updateMutedSections() {
+        val service = playbackService
+        binding.playerControls.progressBar.setPlaylist(
+            if (service?.type == BasePlaybackService.VIDEO) (service.player?.currentManifest as? HlsManifest)?.mediaPlaylist else null
+        )
+    }
+
+    override fun isPlaying() = playbackService?.player?.playWhenReady == true
 
     override fun playPause() {
         playbackService?.togglePause()

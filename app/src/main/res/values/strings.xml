@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Xtra+</string>
-    <string name="app_version_label" translatable="false">v1.1.0</string>
+    <string name="app_version_label" translatable="false">v1.2.0</string>
     <string name="chat_auto_width">Auto · fits a 16:9 video where possible</string>
     <string name="update_versions">Installed %1$s → %2$s</string>
     <string name="custom_update_source">Custom update source</string>
@@ -9,7 +9,7 @@
     <string name="no_update_notes">No release notes supplied.</string>
     <string name="update_later">Later</string>
     <string name="update_preview">Preview update prompt</string>
-    <string name="update_sample">• New spring animations across the app.\n• Throw, catch and swipe the mini player naturally.</string>
+    <string name="update_sample">• Muted VOD sections are marked red.\n• Swap to a streamer\'s Kick channel and back.</string>
     <string name="notification_downloads_channel_id" translatable="false">xtra_downloads_channel</string>
     <string name="notification_live_channel_id" translatable="false">xtra_live_channel</string>
     <string name="notification_playback_channel_id" translatable="false">xtra_playback_channel</string>
@@ -278,6 +278,16 @@
     <string name="volume">Volume</string>
     <string name="aspect_ratio">Aspect ratio</string>
     <string name="player_menu">Player menu</string>
+    <string name="kick_watch">Watch on Kick</string>
+    <string name="kick_back">Back to Twitch</string>
+    <string name="kick_change">Change</string>
+    <string name="kick_channel">Kick: %s</string>
+    <string name="kick_find">Pick the replay from %1$s, then go to about %2$s</string>
+    <string name="kick_link_title">Kick channel</string>
+    <string name="kick_link_message">Enter the Kick name or link for this streamer. It is saved for next time.</string>
+    <string name="kick_invalid">Enter a Kick channel name or link</string>
+    <string name="kick_unavailable">Android System WebView is not available</string>
+    <string name="muted_at">%s · Muted</string>
     <string name="restart_player">Restart player</string>
     <string name="sub_only_summary">For sub-only content</string>
     <string name="follow_button">Follow button</string>
