@@ -7,14 +7,16 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
-      CHANNEL: xqc
+      CHANNELS: xqc hasanabi summit1g
     steps:
       - uses: actions/checkout@v4
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: mkdir -p apk && gh release download v1.2.0-beta.17 -p '*.apk' -D apk
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - run: pip install pillow; chmod +x gradlew && ./gradlew assembleRelease && mkdir -p apk && cp app/build/outputs/apk/release/*.apk apk/
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
