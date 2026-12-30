@@ -1136,7 +1136,7 @@ class ChatViewModel(
         if (added != null) addMessages.emit(added)
     }
 
-    private suspend fun clearMessages() = withContext(Dispatchers.Main.immediate) {
+    private suspend fun clearChat() = withContext(Dispatchers.Main.immediate) {
         val size = synchronized(chatMessages) {
             val size = chatMessages.size
             chatMessages.clear()
@@ -1314,7 +1314,7 @@ class ChatViewModel(
         predictionSecondsLeft.value = null
         predictionTimer?.cancel()
         viewModelScope.launch {
-            clearMessages()
+            clearChat()
             onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.disconnected)))
         }
         if (!hideRaid.value) {
@@ -2788,7 +2788,7 @@ class ChatViewModel(
         }
 
         override suspend fun clearMessages() {
-            clearMessages()
+            clearChat()
         }
 
         override suspend fun getIntegrityToken() {
